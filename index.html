@@ -328,8 +328,40 @@
             </div>
           </article>
 
-          <article class="project-card project-card--taskflow" data-image="assets/Temptation.jpeg" style="--i: 3" aria-labelledby="project-2-title">
+          <article class="project-card project-card--farmbuddy" data-image="assets/farmbuddy-bg.jpeg" style="--i: 3" aria-labelledby="project-farmbuddy-title">
             <p class="project-num" aria-hidden="true">04</p>
+            <h3 id="project-farmbuddy-title">FarmBuddy – AI Home Gardening App</h3>
+            <div class="project-desc">
+              <p>A mobile app that helps home gardeners spot plant disease from a leaf photo and know when to water, feed and harvest.</p>
+              <ul class="project-highlights">
+                <li>Trained an EfficientNet-B0 leaf model on 22 datasets that identifies 161 conditions across 27 crops, at 89.7% accuracy on real field photos.</li>
+                <li>Gates every model on a held-out test set and keeps healthy-leaf false alarms at 5%; a model that fails is never served.</li>
+                <li>Answers any plant question in English, Tamil or Hindi with Gemini, grounded on curated crop guides and Wikipedia.</li>
+              </ul>
+            </div>
+            <ul class="chips project-tech" aria-label="Technologies used">
+              <li>Flutter</li>
+              <li>Python</li>
+              <li>FastAPI</li>
+              <li>PyTorch</li>
+              <li>scikit-learn</li>
+              <li>XGBoost</li>
+              <li>PostgreSQL</li>
+              <li>Gemini API</li>
+              <li>Docker</li>
+            </ul>
+            <div class="project-links">
+              <a class="btn btn-outline project-link" href="https://github.com/Abishek1409/Farmbuddy" target="_blank" rel="noopener noreferrer">
+                Code Base<span class="visually-hidden"> for FarmBuddy (opens in a new tab)</span>
+              </a>
+              <a class="btn btn-primary project-link" href="https://github.com/Abishek1409/Farmbuddy/releases" target="_blank" rel="noopener noreferrer">
+                Download APK<span class="visually-hidden"> for FarmBuddy (opens in a new tab)</span>
+              </a>
+            </div>
+          </article>
+
+          <article class="project-card project-card--taskflow" data-image="assets/Temptation.jpeg" style="--i: 4" aria-labelledby="project-2-title">
+            <p class="project-num" aria-hidden="true">05</p>
             <h3 id="project-2-title">TaskFlow – Task Management Application</h3>
             <p class="project-desc">
               A modern and responsive task management application built with Angular 20, leveraging
@@ -350,8 +382,8 @@
             </div>
           </article>
 
-          <article class="project-card project-card--collabcode" data-image="assets/download.jpeg" style="--i: 4" aria-labelledby="project-4-title">
-            <p class="project-num" aria-hidden="true">05</p>
+          <article class="project-card project-card--collabcode" data-image="assets/download.jpeg" style="--i: 5" aria-labelledby="project-4-title">
+            <p class="project-num" aria-hidden="true">06</p>
             <h3 id="project-4-title">CollabCode IDE – Real-Time Collaborative Development Platform</h3>
             <div class="project-desc">
               <p>A collaborative IDE with real-time code sync through Socket.io and last-write-wins conflict resolution.</p>

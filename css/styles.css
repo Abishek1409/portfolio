@@ -1858,6 +1858,7 @@ html.is-intro {
 .project-card.project-card--toss,
 .project-card.project-card--taskflow,
 .project-card.project-card--angel,
+.project-card.project-card--farmbuddy,
 .project-card.project-card--collabcode,
 .project-card.project-card--bfs {
   /* Light scrim only behind the title, so the painting stays bright and fully visible.
@@ -1888,6 +1889,14 @@ html.is-intro {
     var(--card-overlay),
     url('../assets/angel-ai-bg.jpg') center / cover no-repeat,
     linear-gradient(160deg, #e8522f, #a0261b 65%, #4a0f0c);
+}
+
+/* FarmBuddy: Lenin and the Bolsheviks */
+.project-card.project-card--farmbuddy {
+  --card-bg:
+    var(--card-overlay),
+    url('../assets/farmbuddy-bg.jpeg') center / cover no-repeat,
+    linear-gradient(160deg, #c9a46a, #7a4e1d 70%, #3d2610);
 }
 
 /* Collabcode IDE */
@@ -1970,6 +1979,7 @@ html.is-intro {
 .project-card.project-card--toss,
 .project-card.project-card--taskflow,
 .project-card.project-card--angel,
+.project-card.project-card--farmbuddy,
 .project-card.project-card--collabcode,
 .project-card.project-card--bfs {
   --card-overlay: linear-gradient(180deg, rgba(6, 6, 10, 0.78), rgba(6, 6, 10, 0.68) 45%, rgba(6, 6, 10, 0.9));
