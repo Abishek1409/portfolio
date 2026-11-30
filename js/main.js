@@ -545,6 +545,7 @@ function initProjectsDrum() {
     /** One frame: read the scroll position, move the spring (laptop), draw. */
     function frame(now) {
       rafId = 0;
+      if (inFullscreen()) return;
       const t = typeof now === 'number' ? now : performance.now();
       const dt = Math.min(0.05, last ? (t - last) / 1000 : 1 / 60);
       last = t;
@@ -612,16 +613,32 @@ function initProjectsDrum() {
       if (detailIndex >= 0) placeDetail();
     }
 
-    const onResize = () => { layout(); frame(); };
+    // A demo video in fullscreen resizes and can scroll the page underneath it. Left alone, the
+    // drum would see a different card in front and close the panel, removing the playing video.
+    // So the drum freezes while a video is fullscreen and puts the open card back afterwards.
+    // iPhone Safari's native video player doesn't set document.fullscreenElement, so the video's
+    // own webkit events set a flag for it.
+    let videoFullscreen = false;
+    const inFullscreen = () => videoFullscreen || !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const onFullscreenEnd = () => {
+      if (inFullscreen()) return;
+      if (swipeMode !== mobileMQ.matches) { onModeChange(); return; }
+      layout();
+      if (detailIndex >= 0) goTo(detailIndex, false);
+      current = target = prevRaw = readPos();
+      frame();
+    };
+
+    const onResize = () => { if (inFullscreen()) return; layout(); frame(); };
     const onPageScroll = () => {
-      if (swipeMode) return;
+      if (swipeMode || inFullscreen()) return;
       lastScroll = performance.now();
       // Wake up again once the scroll has been still long enough for the drum to settle
       clearTimeout(settleTimer);
       settleTimer = setTimeout(schedule, PD_SETTLE_MS + 30);
       schedule();
     };
-    const onStageScroll = () => { if (swipeMode) schedule(); };
+    const onStageScroll = () => { if (swipeMode && !inFullscreen()) schedule(); };
 
     // ----- Details panel -----
     function placeDetail() {
@@ -657,6 +674,8 @@ function initProjectsDrum() {
         video.preload = 'auto';
         video.muted = true;
         video.play().catch(() => {});
+        video.addEventListener('webkitbeginfullscreen', () => { videoFullscreen = true; });
+        video.addEventListener('webkitendfullscreen', () => { videoFullscreen = false; onFullscreenEnd(); });
       }
       placeDetail();
       detail.classList.add('is-open');
@@ -763,6 +782,7 @@ function initProjectsDrum() {
     stage.addEventListener('pointerleave', () => { hover = null; stage.style.cursor = ''; });
 
     const onModeChange = () => {
+      if (inFullscreen()) return; // handled when fullscreen ends
       closeDetail(false);
       swipeMode = mobileMQ.matches;
       stage.scrollLeft = 0;
@@ -780,6 +800,8 @@ function initProjectsDrum() {
     stage.addEventListener('scroll', onStageScroll, { passive: true });
     window.addEventListener('resize', onResize);
     window.addEventListener('load', onResize);
+    document.addEventListener('fullscreenchange', onFullscreenEnd);
+    document.addEventListener('webkitfullscreenchange', onFullscreenEnd);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(onResize);
 
     const observer = new IntersectionObserver((entries) => {
