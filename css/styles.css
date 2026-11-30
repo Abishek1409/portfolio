@@ -1264,6 +1264,24 @@ html.lenis, html.lenis body { height: auto; }
   font-size: 0.875rem;
 }
 
+/* Demo video: 16:9 clip on the card (list view) and at the top of the details panel */
+.project-video {
+  flex: 0 0 auto;
+  margin: 0 0 1.25rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: #0b0b10;
+  aspect-ratio: 16 / 9;
+}
+.project-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pd-detail .project-video { margin: 0; border-radius: 0.6rem; }
+
 /* Hidden until the roll-in starts; JS removes .pd-pending in the same frame it animates */
 .pd-pending .projects-reveal,
 .pd-pending .pd-stage { opacity: 0; }

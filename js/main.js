@@ -649,8 +649,15 @@ function initProjectsDrum() {
       detail.setAttribute('aria-label', `${items[i].title} details`);
       detail.append(back, title);
       Array.from(source.children)
-        .filter((el) => el.matches('.project-badge, .project-desc, .project-tech, .project-links, .project-link'))
+        .filter((el) => el.matches('.project-badge, .project-video, .project-desc, .project-tech, .project-links, .project-link'))
         .forEach((el) => detail.appendChild(el.cloneNode(true)));
+      // The demo loops silently while the panel is open; its controls turn the sound on
+      const video = detail.querySelector('.project-video video');
+      if (video) {
+        video.preload = 'auto';
+        video.muted = true;
+        video.play().catch(() => {});
+      }
       placeDetail();
       detail.classList.add('is-open');
       // A phone's sideways scroll is locked while the panel is open, so the card stays put
@@ -667,6 +674,8 @@ function initProjectsDrum() {
       const i = detailIndex;
       detailIndex = -1;
       detail.classList.remove('is-open');
+      const video = detail.querySelector('video');
+      if (video) video.pause();
       detail.textContent = '';
       stage.style.overflowX = '';
       if (returnFocus) buttons[i].focus({ preventScroll: true });
