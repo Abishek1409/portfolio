@@ -1,7 +1,8 @@
 // scroll-fx.js: smooth (inertial) scrolling and the scroll progress bar.
 //   1. Lenis smooth scrolling on mouse/trackpad (native touch scrolling is left alone)
 //   2. Progress bar under the nav
-// Smooth scrolling is skipped with prefers-reduced-motion.
+//   3. Scroll-linked motion: hero exit, sliding ghost words behind sections, staggered card depth
+// Smooth scrolling and the scroll-linked motion are skipped with prefers-reduced-motion.
 'use strict';
 
 (function () {
@@ -93,8 +94,105 @@
     window.addEventListener('resize', onScroll, { passive: true });
   }
 
+  /* ─── 3. Scroll-linked motion ────────────────────────────────────────
+     Everything here follows the scroll position frame by frame (it scrubs backwards too):
+       a. The hero drifts up, shrinks and fades as it leaves
+       b. A giant outlined word slides sideways behind each section
+       c. Cards sit at staggered depths, so neighbours move at slightly different speeds
+     Only the CSS `translate`, `scale` and `opacity` properties are written, never `transform`, so
+     the reveal, hover-lift and tilt effects that use `transform` keep working on the same elements. */
+  function initScrollMotion() {
+    if (reduced) return;
+    const phone = window.matchMedia('(max-width: 767.98px)').matches;
+
+    const items = [];   // { el, host, apply(p) }: p = 0 when host's top enters the bottom of the screen, 1 when its bottom leaves the top
+
+    // a. Hero exit
+    const hero = document.getElementById('hero');
+    const heroInner = hero && hero.querySelector('.hero-inner');
+    if (heroInner) {
+      items.push({
+        host: hero,
+        apply(p, rect) {
+          // 0 while the hero fills the screen, 1 once it has scrolled fully away
+          const out = clamp01(-rect.top / Math.max(1, rect.height));
+          const e = out * out * (3 - 2 * out);
+          heroInner.style.translate = `0 ${(e * (phone ? 14 : 22)).toFixed(2)}vh`;
+          heroInner.style.scale = (1 - e * 0.08).toFixed(4);
+          heroInner.style.opacity = (1 - e * 0.85).toFixed(3);
+        }
+      });
+    }
+
+    // b. Ghost words
+    const ghosts = [
+      ['#about', 'About'],
+      ['#skills', 'Skills'],
+      ['#achievements', 'Wins'],
+      ['#contact', 'Hello'],
+    ];
+    ghosts.forEach(([sel, word], i) => {
+      const section = document.querySelector(sel);
+      if (!section) return;
+      const ghost = document.createElement('div');
+      ghost.className = 'sx-ghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.textContent = `${word} — ${word} — ${word}`;
+      section.classList.add('sx-has-ghost');
+      section.insertBefore(ghost, section.firstChild);
+      const dir = i % 2 ? 1 : -1; // alternate sections slide opposite ways
+      items.push({
+        host: section,
+        apply(p) {
+          ghost.style.translate = `${(dir * (p - 0.5) * 40).toFixed(2)}vw 0`;
+        }
+      });
+    });
+
+    // c. Staggered card depth
+    const depth = (selector, amounts) => {
+      document.querySelectorAll(selector).forEach((el, i) => {
+        const amt = amounts[i % amounts.length] * (phone ? 0.5 : 1);
+        if (!amt) return;
+        items.push({
+          host: el,
+          apply(p) { el.style.translate = `0 ${((0.5 - p) * amt).toFixed(2)}px`; }
+        });
+      });
+    };
+    depth('.skill-group', [0, 50, 20, 70]);
+    depth('.achievement-list li', [0, 60]);
+    depth('.contact-card', [0, 30, 60, 30]);
+    depth('.about-block', [0, 60]);
+
+    if (!items.length) return;
+
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const vh = window.innerHeight;
+      for (const item of items) {
+        const rect = item.host.getBoundingClientRect();
+        if (rect.bottom < -vh * 0.25 || rect.top > vh * 1.25) continue; // off screen: leave as is
+        const p = clamp01((vh - rect.top) / Math.max(1, vh + rect.height));
+        item.apply(p, rect);
+      }
+    };
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+  }
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
   document.addEventListener('DOMContentLoaded', () => {
     initSmoothScroll();
     initScrollEffects();
+    initScrollMotion();
   });
 })();

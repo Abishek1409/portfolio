@@ -23,6 +23,7 @@
   <script src="js/scroll-fx.js" defer></script>
   <script src="js/theme.js" defer></script>
   <script src="js/avatar.js" defer></script>
+  <script src="js/story.js" defer></script>
 </head>
 <body>
   <header class="site-header" data-stagger="0">
@@ -57,7 +58,7 @@
         <div class="hero-inner">
           <div class="hero-top" data-stagger="1">
             <span class="hero-mark">Abishek T&nbsp;&copy;</span>
-            <span class="hero-index">Portfolio <span aria-hidden="true">/</span> 2026</span>
+            <span class="hero-index">Chapter 00 <span aria-hidden="true">/</span> The builder</span>
           </div>
 
           <div class="hero-headline">
@@ -71,8 +72,13 @@
                   <span class="hero-status-dot" aria-hidden="true"></span>Open to full-time roles
                 </p>
                 <p class="hero-tagline" data-stagger="3">
-                  Developer and AI enthusiast building impactful solutions across AI,
-                  full-stack and real-time systems.
+                  I write code that leaves the laptop<span class="visually-hidden">: software that runs a real café, reads your PDFs for you, spots sick plants from one photo and lets a whole team type in one editor.</span>
+                  <span class="hero-swap" aria-hidden="true">and <span class="hero-swap-word">runs a real café.</span><span class="hero-swap-caret"></span></span>
+                </p>
+                <p class="hero-sub" data-stagger="3">
+                  <span class="hero-sub-code" aria-hidden="true">&gt;_</span>
+                  Shipped a POS that takes real orders every day. Built AI that reads, sees and answers.
+                  Now looking for a team that ships too.
                 </p>
                 <div class="hero-ctas" data-stagger="4">
                   <a class="btn btn-primary" href="#projects">View Projects</a>
@@ -94,7 +100,7 @@
 
           <div class="hero-foot" data-stagger="4">
             <span class="hero-foot-meta">B.Tech IT &rsquo;26 <span aria-hidden="true">&middot;</span> Chennai</span>
-            <a class="hero-scroll" href="#about">
+            <a class="hero-scroll" href="#story">
               <span class="hero-scroll-label">Scroll</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 4v16M5 13l7 7 7-7"/>
@@ -102,6 +108,68 @@
             </a>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Scroll story (js/story.js): pins while five painted chapters play out. Without JS or with
+         reduced motion it is a plain list of chapters. -->
+    <section id="story" class="story" aria-labelledby="story-title">
+      <h2 id="story-title" class="visually-hidden">How I build, in five chapters</h2>
+      <div class="story-stage">
+        <p class="story-num" aria-hidden="true"><span>01</span></p>
+        <ol class="story-scenes">
+          <li class="story-scene" data-chapter="01" data-label="Spark">
+            <figure class="story-pic"><img src="assets/story-spark.jpg" alt="Michelangelo's Creation of Adam: two fingers about to touch" width="632" height="362" loading="lazy" decoding="async" style="--pos: 50% 50%"></figure>
+            <div class="story-copy">
+              <p class="story-kicker">Chapter 01 · The spark</p>
+              <p class="story-line"><span>Every build starts</span></p>
+              <p class="story-line"><span>with a <em>spark.</em></span></p>
+              <p class="story-text">One idea, one empty file, and the itch to see it run before I sleep.</p>
+            </div>
+          </li>
+          <li class="story-scene" data-chapter="02" data-label="Doubt">
+            <figure class="story-pic"><img src="assets/Temptation.jpeg" alt="Böcklin's self-portrait with Death playing the fiddle over his shoulder" width="539" height="1080" loading="lazy" decoding="async" style="--pos: 50% 72%"></figure>
+            <div class="story-copy">
+              <p class="story-kicker">Chapter 02 · The doubt</p>
+              <p class="story-line"><span>Then the doubt</span></p>
+              <p class="story-line"><span>starts <em>playing.</em></span></p>
+              <p class="story-text">Bugs at 2 a.m. A deadline on my shoulder. I let it play and keep the brush moving.</p>
+            </div>
+          </li>
+          <li class="story-scene" data-chapter="03" data-label="Strategy">
+            <figure class="story-pic"><img src="assets/download.jpeg" alt="Painting of princes gathered around a game of dice" width="735" height="625" loading="lazy" decoding="async" style="--pos: 55% 40%"></figure>
+            <div class="story-copy">
+              <p class="story-kicker">Chapter 03 · The game</p>
+              <p class="story-line"><span>Every system is</span></p>
+              <p class="story-line"><span>a game of <em>moves.</em></span></p>
+              <p class="story-text">Data, edge cases, the user's next three turns. I plan the board before I roll the dice.</p>
+            </div>
+          </li>
+          <li class="story-scene" data-chapter="04" data-label="Sketch">
+            <figure class="story-pic"><img src="assets/Nepolean.jpeg" alt="Napoleon on St Helena, drawing plans in the sand with a stick" width="735" height="490" loading="lazy" decoding="async" style="--pos: 45% 60%"></figure>
+            <div class="story-copy">
+              <p class="story-kicker">Chapter 04 · The sketch</p>
+              <p class="story-line"><span>Even emperors drew</span></p>
+              <p class="story-line"><span>it in the <em>sand</em> first.</span></p>
+              <p class="story-text">Sketch, test, erase, redraw. Shipping is just the last line of the drawing.</p>
+            </div>
+          </li>
+          <li class="story-scene story-scene--me" data-chapter="05" data-label="Code">
+            <figure class="story-pic story-pic--me">
+              <img class="story-me-code" src="assets/story-me-binary.webp" alt="" width="640" height="640" loading="lazy" decoding="async">
+              <img class="story-me-real" src="assets/story-me.webp" alt="Abishek T in a navy blazer" width="800" height="800" loading="lazy" decoding="async">
+              <span class="story-scan" aria-hidden="true"></span>
+            </figure>
+            <div class="story-copy">
+              <p class="story-kicker">Chapter 05 · The code</p>
+              <p class="story-line"><span>Then I write it</span></p>
+              <p class="story-line"><span>in <em>code.</em></span></p>
+              <p class="story-text">A POS in a working café. AI that reads your PDFs and checks your plants. An editor a whole team can type in at once.</p>
+              <a class="btn btn-primary story-cta" href="#projects">See what I shipped</a>
+            </div>
+          </li>
+        </ol>
+        <ol class="story-dots" aria-hidden="true"></ol>
       </div>
     </section>
 
