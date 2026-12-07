@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/companion.css">
+  <link rel="stylesheet" href="css/about.css">
   <script>
     document.documentElement.classList.remove('no-js');
     document.documentElement.classList.add('js-intro');
@@ -26,6 +27,7 @@
   <script src="js/avatar.js" defer></script>
   <script src="js/story.js" defer></script>
   <script src="js/companion.js" defer></script>
+  <script src="js/about.js" defer></script>
 </head>
 <body>
   <header class="site-header" data-stagger="0">
@@ -181,55 +183,100 @@
       </div>
       <div class="about-inner">
         <h2 id="about-title" class="section-title">About Me</h2>
-        <p class="about-summary">
-          Passionate and versatile tech enthusiast committed to continuous learning and innovation.
-          Skilled in communicating complex ideas and building impactful solutions across AI,
-          full-stack, and real-time systems. Follows industry trends and delivers results in
-          dynamic environments.
-        </p>
+
+        <!-- js/about.js plays the reveals (stats count up, the doc types itself, the score rings fill).
+             Without JS or with reduced motion everything simply shows in its final state. -->
+        <div class="about-head">
+          <div class="about-intro">
+            <p class="about-lede">I turn ideas into software that <em>people actually use.</em></p>
+            <p class="about-summary">
+              A POS that runs my family&rsquo;s caf&eacute; every day. AI that reads your PDFs and spots a sick
+              plant from one photo. An editor a whole team can type in at once. I build across AI, full stack
+              and real time systems, and I explain what I build just as clearly.
+            </p>
+          </div>
+          <div class="about-slot" aria-hidden="true"></div>
+        </div>
+
+        <ul class="about-stats" aria-label="At a glance">
+          <li><span class="stat-num" data-count="6" data-pad="2">06</span><span class="stat-label">Projects shipped</span></li>
+          <li><span class="stat-num" data-count="1" data-pad="2">01</span><span class="stat-label">Caf&eacute; running my POS daily</span></li>
+          <li><span class="stat-num" data-count="8.32" data-decimals="2">8.32</span><span class="stat-label">B.Tech CGPA</span></li>
+          <li><span class="stat-num" data-count="4" data-pad="2">04</span><span class="stat-label">Months writing docs</span></li>
+        </ul>
 
         <div class="about-grid">
-          <div class="about-block">
+          <div class="about-block about-work">
             <h3 class="about-heading">Work Experience</h3>
-            <article class="timeline-item">
-              <div class="timeline-head">
-                <h4>Technical Writer <span class="org">· Whautomate</span></h4>
-                <p class="timeline-meta"><time datetime="2023-08">08/2023</time> - <time datetime="2023-11">11/2023</time></p>
+            <!-- The job was writing docs, so it is shown as one: a markdown file that types itself out -->
+            <article class="work-card" aria-labelledby="work-whautomate">
+              <div class="work-bar" aria-hidden="true">
+                <span class="work-dots"><i></i><i></i><i></i></span>
+                <span class="work-file">whautomate / technical_writer.md</span>
+                <span class="work-saved">Saved</span>
               </div>
-              <ul class="timeline-points">
-                <li>Created user manuals and documentation for software products.</li>
-                <li>Collaborated with developers to ensure technical accuracy.</li>
-                <li>Enhanced onboarding experience through improved clarity and structure.</li>
-              </ul>
+              <div class="work-body">
+                <p class="work-hash" aria-hidden="true">#</p>
+                <h4 id="work-whautomate" class="work-role">Technical Writer</h4>
+                <p class="work-org">Whautomate <span aria-hidden="true">&middot;</span> Startup</p>
+
+                <div class="work-span">
+                  <time datetime="2023-08">Aug 2023</time>
+                  <span class="work-track" aria-hidden="true"><span class="work-fill"></span></span>
+                  <time datetime="2023-11">Nov 2023</time>
+                </div>
+
+                <ol class="work-lines">
+                  <li><span class="work-ln" aria-hidden="true">01</span><span class="work-text">Wrote <strong>user manuals and documentation</strong> for software products.</span></li>
+                  <li><span class="work-ln" aria-hidden="true">02</span><span class="work-text">Worked side by side with developers so every step was <strong>technically accurate</strong>.</span></li>
+                  <li><span class="work-ln" aria-hidden="true">03</span><span class="work-text">Made onboarding easier with <strong>clearer structure</strong> for new users.</span></li>
+                </ol>
+                <p class="work-caret" aria-hidden="true"><span class="work-ln">04</span><span class="work-cursor"></span></p>
+              </div>
             </article>
           </div>
 
-          <div class="about-block">
+          <div class="about-block about-edu">
             <h3 class="about-heading">Education</h3>
-            <article class="timeline-item">
-              <div class="timeline-head">
-                <h4>B.Tech Information Technology</h4>
-                <p class="timeline-meta">2022 - 2026</p>
-              </div>
-              <p class="timeline-org">Rajalakshmi Engineering College, Chennai</p>
-              <p class="timeline-score">Cumulative GPA: 8.32</p>
-            </article>
-            <article class="timeline-item">
-              <div class="timeline-head">
-                <h4>Grade 12</h4>
-                <p class="timeline-meta">2021 - 2022</p>
-              </div>
-              <p class="timeline-org">Silver Jubilee Matriculation Higher Secondary School, Mayiladuthurai</p>
-              <p class="timeline-score">Percentage: 89.83%</p>
-            </article>
-            <article class="timeline-item">
-              <div class="timeline-head">
-                <h4>Grade 10</h4>
-                <p class="timeline-meta">2019 - 2020</p>
-              </div>
-              <p class="timeline-org">Silver Jubilee Matriculation Higher Secondary School, Mayiladuthurai</p>
-              <p class="timeline-score">Percentage: 95.8%</p>
-            </article>
+            <!-- Three levels, newest first. Every level has the same layout, so the years always line up. -->
+            <ol class="edu-path">
+              <li class="edu-item" style="--score: 0.832">
+                <div class="edu-ring" aria-hidden="true">
+                  <svg viewBox="0 0 44 44"><circle class="edu-ring-track" cx="22" cy="22" r="19"/><circle class="edu-ring-fill" cx="22" cy="22" r="19" pathLength="100"/></svg>
+                  <span class="edu-ring-num">8.32</span>
+                </div>
+                <div class="edu-body">
+                  <p class="edu-meta"><span class="edu-level">Level 03</span><span class="edu-year">2022 <span aria-hidden="true">&rarr;</span><span class="visually-hidden">to</span> 2026</span></p>
+                  <h4>B.Tech Information Technology</h4>
+                  <p class="edu-school">Rajalakshmi Engineering College, Chennai</p>
+                  <p class="edu-score">CGPA <strong>8.32</strong> out of 10</p>
+                </div>
+              </li>
+              <li class="edu-item" style="--score: 0.8983">
+                <div class="edu-ring" aria-hidden="true">
+                  <svg viewBox="0 0 44 44"><circle class="edu-ring-track" cx="22" cy="22" r="19"/><circle class="edu-ring-fill" cx="22" cy="22" r="19" pathLength="100"/></svg>
+                  <span class="edu-ring-num">89.8</span>
+                </div>
+                <div class="edu-body">
+                  <p class="edu-meta"><span class="edu-level">Level 02</span><span class="edu-year">2021 <span aria-hidden="true">&rarr;</span><span class="visually-hidden">to</span> 2022</span></p>
+                  <h4>Grade 12</h4>
+                  <p class="edu-school">Silver Jubilee Matriculation Higher Secondary School, Mayiladuthurai</p>
+                  <p class="edu-score">Scored <strong>89.83%</strong></p>
+                </div>
+              </li>
+              <li class="edu-item" style="--score: 0.958">
+                <div class="edu-ring" aria-hidden="true">
+                  <svg viewBox="0 0 44 44"><circle class="edu-ring-track" cx="22" cy="22" r="19"/><circle class="edu-ring-fill" cx="22" cy="22" r="19" pathLength="100"/></svg>
+                  <span class="edu-ring-num">95.8</span>
+                </div>
+                <div class="edu-body">
+                  <p class="edu-meta"><span class="edu-level">Level 01</span><span class="edu-year">2019 <span aria-hidden="true">&rarr;</span><span class="visually-hidden">to</span> 2020</span></p>
+                  <h4>Grade 10</h4>
+                  <p class="edu-school">Silver Jubilee Matriculation Higher Secondary School, Mayiladuthurai</p>
+                  <p class="edu-score">Scored <strong>95.8%</strong></p>
+                </div>
+              </li>
+            </ol>
           </div>
         </div>
       </div>

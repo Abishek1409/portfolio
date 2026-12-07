@@ -82,7 +82,9 @@ if (typeof module !== 'undefined' && module.exports) {
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  const COUNT = 640;
+  const COUNT = 640;        // particles on a laptop
+  const COUNT_PHONE = 240;  // phones draw fewer, at half the frame rate, and sleep when still
+  const LEVELS = 4;         // particles are drawn in four brightness batches, one fill colour each
 
   // Icon outlines on a 24 x 24 grid (Lucide style). Each part: path data plus optional offset/scale.
   const ICONS = {
@@ -221,8 +223,9 @@ if (typeof module !== 'undefined' && module.exports) {
     const add = (el, shape, at, num, text, kind) => keys.push({ el, shape, at, num, text, kind: kind || 'section' });
 
     add(about, 'dust', [0.82, 0.62], '', '', 'start');
-    add(about, 'sphere', [0.82, 0.58], '', 'Hello from Chennai', 'about-in');
-    add(about, 'cap', [0.84, 0.3], 'Edu', 'B.Tech IT, Class of 2026');
+    // In About the object parks in the empty slot beside the intro (laptop), so it never sits on text
+    add(about, 'sphere', '.about-slot', '', 'Hello from Chennai', 'about-in');
+    add(about, 'cap', '.about-slot', 'Edu', 'B.Tech IT, Class of 2026');
     if (skills) add(skills, 'code', [0.86, 0.26], 'Stack', 'Java, Python, JavaScript');
     projectCards.forEach((card, i) => {
       const id = (Array.from(card.classList).find((c) => c.startsWith('project-card--') && c !== 'project-card--live') || '')
@@ -245,12 +248,17 @@ if (typeof module !== 'undefined' && module.exports) {
       vw = window.innerWidth;
       vh = window.innerHeight;
       phone = vw < 768;
-      boxSize = Math.round(phone ? Math.min(112, vw * 0.28) : cmpClamp(vw * 0.17, 150, 260));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = canvas.height = Math.round(boxSize * dpr);
-      canvas.style.width = canvas.style.height = `${boxSize}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      wrap.style.width = `${boxSize}px`;
+      boxSize = Math.round(phone ? Math.min(96, vw * 0.24) : cmpClamp(vw * 0.17, 150, 240));
+      const dpr = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
+      const px = Math.round(boxSize * dpr);
+      // Only touch the canvas when its size really changes: on a phone the address bar showing and
+      // hiding fires resize events, and resetting the canvas each time is what made scrolling hitch
+      if (canvas.width !== px) {
+        canvas.width = canvas.height = px;
+        canvas.style.width = canvas.style.height = `${boxSize}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        wrap.style.width = `${boxSize}px`;
+      }
 
       // Projects: when the drum is pinned (laptop) the cards do not scroll past, so their stops are
       // spread across the pinned stretch the drum turns through; on a phone the drum swipes
@@ -309,6 +317,28 @@ if (typeof module !== 'undefined' && module.exports) {
       return st;
     }
 
+    /** A key's resting spot in viewport px: an element slot on the page, or a fraction of the screen. */
+    function spotOf(key) {
+      if (typeof key.at === 'string') {
+        const slot = document.querySelector(key.at);
+        const r = slot && slot.getBoundingClientRect();
+        if (r && r.width > 0) {
+          // Wait low on screen while the slot is still below, then ride along with it, scrolling
+          // away with the intro so it never parks over the cards underneath
+          return [r.left + r.width / 2, Math.min(r.top + r.height / 2, vh * 0.72)];
+        }
+        return [vw * 0.82, vh * 0.6];
+      }
+      return [key.at[0] * vw, key.at[1] * vh];
+    }
+
+    // Batches of particle positions, one per brightness level: x, y, half size
+    const batch = [];
+    const batchLen = new Int32Array(LEVELS);
+    for (let l = 0; l < LEVELS; l++) batch.push(new Float32Array(COUNT * 3));
+    let lastDraw = 0;
+    let drawnKey = '';
+
     function frame(now) {
       raf = 0;
       const t = now || performance.now();
@@ -323,15 +353,26 @@ if (typeof module !== 'undefined' && module.exports) {
       const y = window.scrollY;
       const want = y < stops[0] ? 0 : 1;
       shown += (want - shown) * (1 - Math.exp(-5 * dt));
+      if (Math.abs(want - shown) < 0.004) shown = want;
 
       // Resting spot: blend the two keys' spots by the morph; the object trails toward it
-      const at = phone ? [0.84, 0.86] : [a.at[0] + (b.at[0] - a.at[0]) * morph, a.at[1] + (b.at[1] - a.at[1]) * morph];
-      const tx = at[0] * vw;
-      const ty = at[1] * vh;
+      let tx;
+      let ty;
+      if (phone) {
+        tx = vw - boxSize / 2 - 12;
+        ty = vh - boxSize / 2 - 24;
+      } else {
+        const sa = spotOf(a);
+        const sb = spotOf(b);
+        tx = sa[0] + (sb[0] - sa[0]) * morph;
+        ty = sa[1] + (sb[1] - sa[1]) * morph;
+      }
       const follow = 1 - Math.exp(-3.2 * dt);
       posX += (tx - posX) * follow;
       posY += (ty - posY) * follow;
-      const lift = Math.sin(t / 1400) * 6;
+      const settled = Math.abs(tx - posX) < 0.3 && Math.abs(ty - posY) < 0.3;
+      if (settled) { posX = tx; posY = ty; }
+      const lift = phone ? 0 : Math.sin(t / 1400) * 6;
       wrap.style.transform = `translate3d(${(posX - boxSize / 2).toFixed(1)}px, ${(posY - boxSize / 2 + lift).toFixed(1)}px, 0)`;
       wrap.style.opacity = shown.toFixed(3);
 
@@ -347,13 +388,25 @@ if (typeof module !== 'undefined' && module.exports) {
       }
       caption.style.opacity = (keys[capIdx].text ? 1 - Math.sin(Math.PI * morph) : 0).toFixed(3);
 
-      if (shown < 0.01 && want === 0) {
-        if (!document.hidden) raf = requestAnimationFrame(frame);
-        return;
+      // Hidden: nothing to draw; sleep until the next scroll
+      if (shown === 0 && want === 0) return;
+
+      // Phone: a still badge. Draw only when the shape changes, at most 30 times a second, then sleep
+      const n = phone ? COUNT_PHONE : COUNT;
+      if (phone) {
+        const keyNow = `${index}:${morph.toFixed(3)}:${accent}`;
+        const fading = shown !== want;
+        if (keyNow === drawnKey) {
+          if (fading) raf = requestAnimationFrame(frame);
+          return;
+        }
+        if (t - lastDraw < 32) { raf = requestAnimationFrame(frame); return; }
+        lastDraw = t;
+        drawnKey = keyNow;
       }
 
       // Particles
-      spin += dt * (a.shape === 'sphere' || b.shape === 'sphere' ? 0.6 : 0.25);
+      if (!phone) spin += dt * (a.shape === 'sphere' || b.shape === 'sphere' ? 0.6 : 0.25);
       const A = shapes[a.shape];
       const B = shapes[b.shape];
       const half = boxSize / 2;
@@ -368,8 +421,8 @@ if (typeof module !== 'undefined' && module.exports) {
       const st = Math.sin(tilt);
       const dot = phone ? 1.05 : 1.35;
 
-      ctx.clearRect(0, 0, boxSize, boxSize);
-      for (let i = 0; i < COUNT; i++) {
+      batchLen.fill(0);
+      for (let i = 0; i < n; i++) {
         const m = cmpSmooth(cmpClamp((morph - delay[i]) / 0.6, 0, 1));
         const pa = A[i];
         const pb = B[i];
@@ -401,17 +454,34 @@ if (typeof module !== 'undefined' && module.exports) {
           }
         }
         const depth = cmpClamp((rz2 + 1) / 2, 0, 1);
-        const alpha = 0.28 + depth * 0.72;
-        const r = dot * size[i] * (0.65 + depth * 0.55);
-        ctx.fillStyle = `rgba(${accent}, ${alpha.toFixed(3)})`;
-        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+        const level = Math.min(LEVELS - 1, Math.floor(depth * LEVELS));
+        const j = batchLen[level] * 3;
+        batch[level][j] = sx;
+        batch[level][j + 1] = sy;
+        batch[level][j + 2] = dot * size[i] * (0.65 + depth * 0.55);
+        batchLen[level]++;
       }
 
-      if (!document.hidden) raf = requestAnimationFrame(frame);
+      // One fill colour per batch instead of one per particle
+      ctx.clearRect(0, 0, boxSize, boxSize);
+      for (let l = 0; l < LEVELS; l++) {
+        ctx.fillStyle = `rgba(${accent}, ${(0.3 + (l / (LEVELS - 1)) * 0.7).toFixed(2)})`;
+        const arr = batch[l];
+        for (let j = 0, end = batchLen[l] * 3; j < end; j += 3) {
+          const r = arr[j + 2];
+          ctx.fillRect(arr[j] - r, arr[j + 1] - r, r * 2, r * 2);
+        }
+      }
+
+      // Laptop keeps the gentle sway going; a phone sleeps once the shape and spot have settled
+      if (!document.hidden && (!phone || !settled || shown !== want)) raf = requestAnimationFrame(frame);
     }
 
     let raf = 0;
     const kick = () => { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } };
+    window.addEventListener('scroll', kick, { passive: true });
+    // Day and night mode change the colour
+    document.addEventListener('themechange', () => { readTheme(); drawnKey = ''; kick(); });
 
     // The pointer nudges the particles aside when it passes over the object (laptop only)
     window.addEventListener('pointermove', (e) => {
@@ -434,8 +504,7 @@ if (typeof module !== 'undefined' && module.exports) {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
 
     layout();
-    posX = keys[0].at[0] * vw;
-    posY = keys[0].at[1] * vh;
+    [posX, posY] = spotOf(keys[0]);
     wrap.classList.add('is-live');
     kick();
   }
