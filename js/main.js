@@ -577,6 +577,7 @@ function initProjectsDrum() {
       }
       if (!moving) speed = 0; // sharp as soon as it has stopped
       drum.render(pos + reveal, speed);
+      window.__pdPos = pos; // js/companion.js follows the card in front
       if (detailIndex >= 0 && frontIndex() !== detailIndex) closeDetail(false);
       if (moving || revealing) schedule();
       else last = 0;
