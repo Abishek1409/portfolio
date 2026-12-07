@@ -178,10 +178,15 @@
     </section>
 
     <section id="about" class="about" aria-labelledby="about-title">
-      <div class="about-bg" aria-hidden="true">
-        <img src="assets/creation-of-adam.jpeg" alt="" width="632" height="700" loading="lazy" decoding="async">
-      </div>
       <div class="about-inner">
+       <!-- The intro sits on the painting; work and education below sit on the plain page -->
+       <div class="about-hero">
+        <div class="about-bg" aria-hidden="true">
+          <picture>
+            <source srcset="assets/creation-of-adam-scene.webp" type="image/webp">
+            <img src="assets/creation-of-adam-scene.jpg" alt="" width="1600" height="825" loading="lazy" decoding="async">
+          </picture>
+        </div>
         <h2 id="about-title" class="section-title">About Me</h2>
 
         <!-- js/about.js plays the reveals (stats count up, the doc types itself, the score rings fill).
@@ -190,12 +195,11 @@
           <div class="about-intro">
             <p class="about-lede">I turn ideas into software that <em>people actually use.</em></p>
             <p class="about-summary">
-              A POS that runs my family&rsquo;s caf&eacute; every day. AI that reads your PDFs and spots a sick
+              A POS that runs a client&rsquo;s caf&eacute; every day. AI that reads your PDFs and spots a sick
               plant from one photo. An editor a whole team can type in at once. I build across AI, full stack
               and real time systems, and I explain what I build just as clearly.
             </p>
           </div>
-          <div class="about-slot" aria-hidden="true"></div>
         </div>
 
         <ul class="about-stats" aria-label="At a glance">
@@ -204,6 +208,7 @@
           <li><span class="stat-num" data-count="8.32" data-decimals="2">8.32</span><span class="stat-label">B.Tech CGPA</span></li>
           <li><span class="stat-num" data-count="4" data-pad="2">04</span><span class="stat-label">Months writing docs</span></li>
         </ul>
+       </div>
 
         <div class="about-grid">
           <div class="about-block about-work">
@@ -238,6 +243,7 @@
 
           <div class="about-block about-edu">
             <h3 class="about-heading">Education</h3>
+            <div class="edu-slot" aria-hidden="true"></div>
             <!-- Three levels, newest first. Every level has the same layout, so the years always line up. -->
             <ol class="edu-path">
               <li class="edu-item" style="--score: 0.832">

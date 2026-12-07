@@ -222,10 +222,12 @@ if (typeof module !== 'undefined' && module.exports) {
     const keys = [];
     const add = (el, shape, at, num, text, kind) => keys.push({ el, shape, at, num, text, kind: kind || 'section' });
 
-    add(about, 'dust', [0.82, 0.62], '', '', 'start');
-    // In About the object parks in the empty slot beside the intro (laptop), so it never sits on text
-    add(about, 'sphere', '.about-slot', '', 'Hello from Chennai', 'about-in');
-    add(about, 'cap', '.about-slot', 'Edu', 'B.Tech IT, Class of 2026');
+    add(about, 'dust', '.edu-slot', '', '', 'start');
+    // It stays out of the painting. Below it, the object gathers beside the Education heading at half
+    // size (laptop), so it never covers the painting, the text or the cards
+    add(about, 'sphere', '.edu-slot', '', '', 'about-in');
+    add(about, 'cap', '.edu-slot', '', '');
+    keys[0].scale = keys[1].scale = keys[2].scale = 0.5;
     if (skills) add(skills, 'code', [0.86, 0.26], 'Stack', 'Java, Python, JavaScript');
     projectCards.forEach((card, i) => {
       const id = (Array.from(card.classList).find((c) => c.startsWith('project-card--') && c !== 'project-card--live') || '')
@@ -243,6 +245,7 @@ if (typeof module !== 'undefined' && module.exports) {
     let boxSize = 200;
     let stops = [];
     const docTop = (el) => el.getBoundingClientRect().top + window.scrollY;
+    const aboutGrid = about.querySelector('.about-grid') || about;
 
     function layout() {
       vw = window.innerWidth;
@@ -258,7 +261,9 @@ if (typeof module !== 'undefined' && module.exports) {
         canvas.style.width = canvas.style.height = `${boxSize}px`;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         wrap.style.width = `${boxSize}px`;
+        wrap.style.setProperty('--cmp-box', `${boxSize}px`);
       }
+      if (phone) scaleNow = 1;
 
       // Projects: when the drum is pinned (laptop) the cards do not scroll past, so their stops are
       // spread across the pinned stretch the drum turns through; on a phone the drum swipes
@@ -268,14 +273,14 @@ if (typeof module !== 'undefined' && module.exports) {
       const pinLength = track ? Math.max(0, track.offsetHeight - vh) : 0;
       let p = 0;
       stops = keys.map((key) => {
-        if (key.kind === 'start') return docTop(about) - vh * 0.92;
-        if (key.kind === 'about-in') return docTop(about) - vh * 0.55;
+        if (key.kind === 'start') return docTop(aboutGrid) - vh * 0.75;
+        if (key.kind === 'about-in') return docTop(aboutGrid) - vh * 0.55;
         if (key.kind === 'project') {
           const i = p++;
           const n = Math.max(1, projectCards.length - 1);
           return pinTop - vh * 0.35 + (pinLength > 0 ? (i / n) * pinLength + vh * 0.35 : i * vh * 0.08);
         }
-        if (key.el === about) return docTop(about) + vh * 0.15;
+        if (key.el === about) return docTop(aboutGrid) - vh * 0.35;
         return docTop(key.el) - vh * 0.3;
       });
       for (let i = 1; i < stops.length; i++) if (stops[i] <= stops[i - 1]) stops[i] = stops[i - 1] + 1;
@@ -293,6 +298,7 @@ if (typeof module !== 'undefined' && module.exports) {
     let posX = vw * 0.82;     // where the object is drawn (follows its resting spot with a lag)
     let posY = vh * 0.6;
     let shown = 0;            // overall visibility, eased
+    let scaleNow = 0.5;       // drawn size relative to the box, eased
     let spin = 0;
     let lastT = 0;
     let lastIdx = -1;
@@ -373,7 +379,11 @@ if (typeof module !== 'undefined' && module.exports) {
       const settled = Math.abs(tx - posX) < 0.3 && Math.abs(ty - posY) < 0.3;
       if (settled) { posX = tx; posY = ty; }
       const lift = phone ? 0 : Math.sin(t / 1400) * 6;
-      wrap.style.transform = `translate3d(${(posX - boxSize / 2).toFixed(1)}px, ${(posY - boxSize / 2 + lift).toFixed(1)}px, 0)`;
+      // Some spots want the object smaller (beside a heading); it shrinks and grows on the way
+      const wantScale = phone ? 1 : (a.scale || 1) + ((b.scale || 1) - (a.scale || 1)) * morph;
+      scaleNow += (wantScale - scaleNow) * follow;
+      if (Math.abs(wantScale - scaleNow) < 0.002) scaleNow = wantScale;
+      wrap.style.transform = `translate3d(${(posX - boxSize / 2).toFixed(1)}px, ${(posY - boxSize / 2 + lift).toFixed(1)}px, 0) scale(${scaleNow.toFixed(3)})`;
       wrap.style.opacity = shown.toFixed(3);
 
       // Caption follows whichever key is nearer

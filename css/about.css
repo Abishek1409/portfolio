@@ -3,15 +3,76 @@
    pieces until they scroll into view and get .is-in. Only transform and opacity animate (plus one
    SVG stroke), so nothing here makes the browser lay the page out again while scrolling. */
 
-/* ── Intro ── */
-.about-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 15rem;
-  gap: 2rem;
-  align-items: center;
-  margin-bottom: 2.5rem;
+/* ── Painting: a clear backdrop for the intro only ──
+   The intro (title, lede, stats) sits on Michelangelo's full scene. Work and education below sit on
+   the plain page, so the painting is never hidden behind cards. A dark wash on the text side keeps
+   the words readable while God and Adam stay clear on the right. */
+.about { background-color: var(--bg); }
+.about-hero {
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 3rem;
+  margin-bottom: 3.5rem;
 }
-.about-slot { height: 15rem; }   /* the scroll companion parks here */
+.about .about-hero .about-bg {
+  position: absolute;
+  top: -6rem;                 /* up to the section's top edge */
+  bottom: 0;
+  left: 50%;
+  right: auto;
+  width: 100vw;
+  height: auto;
+  margin-left: -50vw;
+  z-index: -1;
+  overflow: hidden;
+}
+.about .about-hero .about-bg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+  transform: none;
+  animation: none;
+  will-change: auto;
+}
+.about .about-hero .about-bg::after {
+  background:
+    linear-gradient(90deg, rgba(5, 5, 10, 0.82) 0%, rgba(5, 5, 10, 0.55) 38%, rgba(5, 5, 10, 0.08) 68%, rgba(5, 5, 10, 0) 100%),
+    linear-gradient(180deg, rgba(5, 5, 10, 0) 62%, var(--bg) 100%);
+}
+:root[data-theme="light"] .about .about-hero .about-bg::after {
+  background:
+    linear-gradient(90deg, rgba(250, 247, 243, 0.85) 0%, rgba(250, 247, 243, 0.55) 38%, rgba(250, 247, 243, 0.05) 68%, rgba(250, 247, 243, 0) 100%),
+    linear-gradient(180deg, rgba(250, 247, 243, 0) 62%, var(--bg) 100%);
+}
+/* A slow push in as the section scrolls by, kept small so the image stays sharp */
+@supports (animation-timeline: view()) {
+  .about .about-hero .about-bg img {
+    animation: about-paint-drift linear both;
+    animation-timeline: --about-view;
+    animation-range: entry 0% exit 60%;
+  }
+}
+@keyframes about-paint-drift {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+
+/* ── Intro ── */
+.about-head { margin-bottom: 2.5rem; max-width: 46rem; }
+
+/* The scroll companion parks beside the Education heading, clear of the painting and the cards */
+.about-edu { position: relative; }
+.edu-slot {
+  position: absolute;
+  top: -4.25rem;
+  right: 0;
+  width: 8rem;
+  height: 8rem;
+  pointer-events: none;
+}
 
 .about-lede {
   margin: 0 0 1rem;
@@ -285,10 +346,19 @@
 
 /* ── Tablet and phone ── */
 @media (max-width: 1023.98px) {
-  .about-head { grid-template-columns: 1fr; }
-  .about-slot { display: none; }
+  .edu-slot { display: none; }
 }
 @media (max-width: 767.98px) {
+  /* Phone: the painting is a clear banner above the intro, centred on the two hands */
+  .about-hero { padding-top: 58vw; padding-bottom: 1.5rem; margin-bottom: 2.5rem; }
+  .about .about-hero .about-bg { top: -4rem; bottom: auto; height: calc(58vw + 4rem + 6rem); }
+  .about .about-hero .about-bg img { object-position: 56% 50%; }
+  .about .about-hero .about-bg::after {
+    background: linear-gradient(180deg, rgba(5, 5, 10, 0.15) 0%, rgba(5, 5, 10, 0) 45%, var(--bg) 100%);
+  }
+  :root[data-theme="light"] .about .about-hero .about-bg::after {
+    background: linear-gradient(180deg, rgba(250, 247, 243, 0) 45%, var(--bg) 100%);
+  }
   .about .about-grid { grid-template-columns: minmax(0, 1fr); }
   .about-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 2.5rem; }
   .about-stats li:nth-child(3) { border-left: 0; }

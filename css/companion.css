@@ -7,6 +7,7 @@
   pointer-events: none;
   opacity: 0;
   will-change: transform, opacity;
+  transform-origin: 50% calc(var(--cmp-box, 200px) / 2);
   display: none;
 }
 .cmp.is-live { display: block; }
