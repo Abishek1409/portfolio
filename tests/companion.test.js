@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cmpStage, cmpRandom, cmpSphere, cmpPick, CMP_HOLD } = require('../js/companion.js');
+const { cmpStage, cmpSwap, cmpRandom, CMP_HOLD } = require('../js/companion.js');
 
 test('cmpStage holds the first shape before the first stop and the last after the last', () => {
   const stops = [100, 200, 300];
@@ -30,14 +30,18 @@ test('cmpRandom repeats for the same seed and stays in [0, 1)', () => {
   }
 });
 
-test('cmpSphere puts every point on the sphere', () => {
-  cmpSphere(200, 0.8).forEach(([x, y, z]) => {
-    assert.ok(Math.abs(Math.hypot(x, y, z) - 0.8) < 1e-9);
-  });
-});
-
-test('cmpPick returns exactly the requested count, repeating short lists', () => {
-  assert.equal(cmpPick([1, 2, 3], 10).length, 10);
-  assert.deepEqual(cmpPick([1, 2, 3, 4], 2), [1, 3]);
-  assert.deepEqual(cmpPick([], 5), []);
+test('cmpSwap shrinks the old model away, then pops the new one in and settles at full size', () => {
+  assert.deepEqual(cmpSwap(0), { which: 0, scale: 1, spin: 0 });
+  const out = cmpSwap(0.25);
+  assert.equal(out.which, 0);
+  assert.ok(out.scale > 0 && out.scale < 1);
+  assert.equal(cmpSwap(0.4999).which, 0);
+  assert.ok(cmpSwap(0.4999).scale < 0.01);
+  assert.equal(cmpSwap(0.5).which, 1);
+  assert.ok(cmpSwap(0.5).scale < 0.01);
+  assert.ok(cmpSwap(0.85).scale > 1);          // overshoot
+  const end = cmpSwap(1);
+  assert.equal(end.which, 1);
+  assert.ok(Math.abs(end.scale - 1) < 1e-9);
+  assert.ok(Math.abs(end.spin) < 1e-9);
 });

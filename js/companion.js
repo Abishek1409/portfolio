@@ -1,25 +1,28 @@
-// companion.js: a small particle object that follows the visitor down the page and changes shape
+// companion.js: a small, colourful 3D model that follows the visitor down the page and changes
 // to match what they are reading.
 //
-//   About         a halftone sphere gathers out of dust, then becomes a graduation cap
-//   Skills        code brackets
-//   Projects      one shape per project, in step with the rolling drum
-//                 (a juice glass for BFS, a chain link for TOSS, a page for Angel AI, a leaf for
-//                 FarmBuddy, a ticked box for TaskFlow, two cursors for CollabCode)
-//   Achievements  a trophy
-//   Contact       an envelope
+//   About         a glossy planet with orbiting moons, then a graduation cap
+//   Skills        chunky </> code brackets
+//   Projects      one model per project, in step with the rolling drum
+//                 (a juice glass for BFS, chain links for TOSS, a PDF page for Angel AI, a leaf for
+//                 FarmBuddy, a ticked tile for TaskFlow, two cursors for CollabCode)
+//   Achievements  a gold trophy
+//   Contact       an envelope with a heart seal
 //
-// The shapes are sampled from icon outlines into the same 640 points, so any shape can flow into
-// any other. Scroll position decides which two shapes are on screen and how far the morph has got;
-// each section holds its shape while it is read and morphs in the gap to the next one. The object
-// also drifts to a new resting spot per section, trailing a little behind the scroll.
+// The models are real meshes (three.js, loaded from the CDN on demand), lit by a few coloured lights
+// and a soft studio reflection. Scroll position decides which two models are involved and how far
+// the swap has got: the old model spins and shrinks away, then the new one pops in. The object also
+// drifts to a resting spot per section, trailing a little behind the scroll, sways gently while it
+// rests and turns to look at the mouse pointer.
 //
-// Decorative only (aria-hidden). Skipped with prefers-reduced-motion and when canvas is missing.
+// Decorative only (aria-hidden). Skipped with prefers-reduced-motion, and removed if WebGL or the
+// three.js download is not available.
 'use strict';
 
 /* ─── Pure helpers (tested in tests/companion.test.js) ───────────────────── */
 
-const CMP_HOLD = 0.5;   // share of the gap between two keys during which the earlier shape holds
+const CMP_HOLD = 0.5;   // share of the gap between two keys during which the earlier model holds
+const CMP_THREE = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
 function cmpClamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 function cmpSmooth(t) { return t * t * (3 - 2 * t); }
@@ -27,7 +30,7 @@ function cmpSmooth(t) { return t * t * (3 - 2 * t); }
 /**
  * Where the companion is along its list of keys for page scroll `y`.
  * `stops` are the scroll offsets (ascending) at which each key is fully formed.
- * Returns { index, morph }: shape `index` morphing toward `index + 1` by `morph` (0..1).
+ * Returns { index, morph }: model `index` changing into `index + 1` by `morph` (0..1).
  */
 function cmpStage(y, stops) {
   const n = stops.length;
@@ -42,7 +45,25 @@ function cmpStage(y, stops) {
   return { index: n - 1, morph: 0 };
 }
 
-/** A seeded random number generator, so the dust and the point order look the same on every visit. */
+/**
+ * The swap between two models for a morph of 0..1: the first half shrinks the old model away
+ * (which = 0), the second half pops the new one in with a small overshoot (which = 1).
+ * Returns { which, scale, spin }: spin is the extra turn, in radians, while it goes or comes.
+ */
+function cmpSwap(morph) {
+  const m = cmpClamp(morph, 0, 1);
+  if (m < 0.5) {
+    const t = cmpSmooth(m * 2);
+    return { which: 0, scale: 1 - t, spin: t * Math.PI };
+  }
+  const t = (m - 0.5) * 2;
+  // easeOutBack: overshoots to about 1.1, then settles at exactly 1
+  const c = 1.70158;
+  const back = 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+  return { which: 1, scale: Math.max(0, back), spin: -(1 - t) * Math.PI };
+}
+
+/** A seeded random number generator, so the confetti looks the same on every visit. */
 function cmpRandom(seed) {
   let s = seed >>> 0;
   return () => {
@@ -54,90 +75,371 @@ function cmpRandom(seed) {
   };
 }
 
-/** `count` points spread evenly over a sphere of `radius` (Fibonacci lattice), as [x, y, z]. */
-function cmpSphere(count, radius) {
-  const pts = [];
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < count; i++) {
-    const y = 1 - (i / Math.max(1, count - 1)) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const a = i * golden;
-    pts.push([Math.cos(a) * r * radius, y * radius, Math.sin(a) * r * radius]);
-  }
-  return pts;
-}
-
-/** Pick exactly `count` items from `list`, evenly spaced, repeating when the list is short. */
-function cmpPick(list, count) {
-  const out = [];
-  if (!list.length) return out;
-  for (let i = 0; i < count; i++) out.push(list[Math.floor((i * list.length) / count) % list.length]);
-  return out;
-}
-
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { cmpStage, cmpRandom, cmpSphere, cmpPick, CMP_HOLD };
+  module.exports = { cmpStage, cmpSwap, cmpRandom, CMP_HOLD };
 }
 
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  const COUNT = 640;        // particles on a laptop
-  const COUNT_PHONE = 240;  // phones draw fewer, at half the frame rate, and sleep when still
-  const LEVELS = 4;         // particles are drawn in four brightness batches, one fill colour each
-
-  // Icon outlines on a 24 x 24 grid (Lucide style). Each part: path data plus optional offset/scale.
-  const ICONS = {
-    cap: [
-      { d: 'M22 10v6M2 10l10-5 10 5-10 5z' },
-      { d: 'M6 12v5c3 3 9 3 12 0v-5' }
-    ],
-    code: [{ d: 'M16 18l6-6-6-6M8 6l-6 6 6 6M14 4l-4 16' }],
-    juice: [
-      { d: 'M5 9h14l-1.5 11.2a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8z' },
-      { d: 'M12 9l3-7h3M6.2 14h11.6' },
-      { d: 'M9 17.5h.01M12.5 18.5h.01M14 16h.01' }
-    ],
-    chain: [
-      { d: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71' },
-      { d: 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71' }
-    ],
-    page: [
-      { d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z' },
-      { d: 'M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8' }
-    ],
-    leaf: [
-      { d: 'M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z' },
-      { d: 'M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12' }
-    ],
-    check: [
-      { d: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' },
-      { d: 'M8 12l3 3 5-6' }
-    ],
-    cursors: [
-      { d: 'M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.12 1.58a2 2 0 0 0-1.44 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z', x: -2.2, y: -2.2, s: 0.72 },
-      { d: 'M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.12 1.58a2 2 0 0 0-1.44 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z', x: 8.4, y: 8.4, s: 0.62 }
-    ],
-    trophy: [
-      { d: 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16' },
-      { d: 'M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22' },
-      { d: 'M18 2H6v7a6 6 0 0 0 12 0V2Z' }
-    ],
-    mail: [
-      { d: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' },
-      { d: 'M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7' }
-    ]
-  };
-
-  // One shape per project card, in page order. Unknown cards fall back to code brackets.
-  const PROJECT_ICONS = {
+  // One model per project card, in page order. Unknown cards fall back to code brackets.
+  const PROJECT_MODELS = {
     bfs: 'juice', toss: 'chain', angel: 'page', farmbuddy: 'leaf', taskflow: 'check', collabcode: 'cursors'
   };
 
+  /* ─── Models ─────────────────────────────────────────────────────────────
+     Each builder returns a THREE.Group, roughly 2 units across, centred on the origin.
+     `tick(t)` on a group's userData animates its parts while it is on screen. */
+  function buildModels(T) {
+    const rand = cmpRandom(1409);
+    const v3 = (p) => new T.Vector3(p[0], p[1], p[2] || 0);
+
+    const mat = (color, o) => new T.MeshPhysicalMaterial(Object.assign({
+      color, roughness: 0.32, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.18
+    }, o || {}));
+    const metal = (color) => mat(color, { metalness: 0.9, roughness: 0.22, clearcoat: 0.4 });
+    const glass = (color) => mat(color || 0xffffff, {
+      transmission: 1, thickness: 0.35, roughness: 0.04, ior: 1.45, clearcoat: 1, transparent: true
+    });
+    const mesh = (geo, material, pos, rot) => {
+      const m = new T.Mesh(geo, material);
+      if (pos) m.position.set(pos[0], pos[1], pos[2] || 0);
+      if (rot) m.rotation.set(rot[0], rot[1], rot[2] || 0);
+      return m;
+    };
+    // A chunky 3D outline: rounded capsules along a polyline
+    const pipe = (pts, r, material) => {
+      const g = new T.Group();
+      const up = new T.Vector3(0, 1, 0);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = v3(pts[i]);
+        const b = v3(pts[i + 1]);
+        const c = mesh(new T.CylinderGeometry(r, r, a.distanceTo(b), 24), material);
+        c.position.copy(a).add(b).multiplyScalar(0.5);
+        c.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+        g.add(c);
+      }
+      pts.forEach((p) => g.add(mesh(new T.SphereGeometry(r, 24, 16), material, p)));
+      return g;
+    };
+    // A flat 2D shape pushed into a soft, bevelled solid
+    const solid = (shape, depth, material, bevel) => {
+      const b = bevel === undefined ? depth * 0.4 : bevel;
+      const geo = new T.ExtrudeGeometry(shape, {
+        depth, bevelEnabled: b > 0, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 5, curveSegments: 32
+      });
+      geo.center();
+      return new T.Mesh(geo, material);
+    };
+    const roundRect = (w, h, r) => {
+      const s = new T.Shape();
+      s.moveTo(-w / 2 + r, -h / 2);
+      s.lineTo(w / 2 - r, -h / 2);
+      s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+      s.lineTo(w / 2, h / 2 - r);
+      s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+      s.lineTo(-w / 2 + r, h / 2);
+      s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+      s.lineTo(-w / 2, -h / 2 + r);
+      s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+      return s;
+    };
+    const star = (points, outer, inner) => {
+      const s = new T.Shape();
+      for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 ? inner : outer;
+        const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2;
+        if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        else s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      s.closePath();
+      return s;
+    };
+    const heart = () => {
+      const s = new T.Shape();
+      s.moveTo(0, -0.5);
+      s.bezierCurveTo(-0.1, -0.38, -0.55, -0.1, -0.55, 0.18);
+      s.bezierCurveTo(-0.55, 0.42, -0.32, 0.52, -0.17, 0.5);
+      s.bezierCurveTo(-0.07, 0.49, -0.01, 0.42, 0, 0.36);
+      s.bezierCurveTo(0.01, 0.42, 0.07, 0.49, 0.17, 0.5);
+      s.bezierCurveTo(0.32, 0.52, 0.55, 0.42, 0.55, 0.18);
+      s.bezierCurveTo(0.55, -0.1, 0.1, -0.38, 0, -0.5);
+      return s;
+    };
+    const group = (...parts) => {
+      const g = new T.Group();
+      parts.forEach((p) => g.add(p));
+      return g;
+    };
+
+    const models = {};
+
+    // Dust: bright confetti that the planet gathers out of
+    {
+      const g = new T.Group();
+      const colors = [0xff4d8d, 0x22d3ee, 0xffd23f, 0x8b5cf6, 0x34d399];
+      const geo = new T.IcosahedronGeometry(0.09, 1);
+      const bits = [];
+      for (let i = 0; i < 46; i++) {
+        const a = rand() * Math.PI * 2;
+        const r = 0.35 + rand() * 0.75;
+        const m = mesh(geo, mat(colors[i % colors.length]), [Math.cos(a) * r, (rand() - 0.5) * 1.8, Math.sin(a) * r]);
+        m.scale.setScalar(0.5 + rand());
+        bits.push({ m, a, r, y: m.position.y, s: 0.3 + rand() * 0.6 });
+        g.add(m);
+      }
+      g.userData.tick = (t) => bits.forEach((b) => {
+        const a = b.a + t * b.s * 0.4;
+        b.m.position.set(Math.cos(a) * b.r, b.y + Math.sin(t * b.s + b.a) * 0.08, Math.sin(a) * b.r);
+      });
+      models.dust = g;
+    }
+
+    // Planet: an iridescent glossy sphere with a ring and three moons
+    {
+      const planet = mesh(new T.SphereGeometry(0.62, 64, 48), mat(0x7c5cff, {
+        iridescence: 1, iridescenceIOR: 1.6, roughness: 0.18, clearcoat: 1
+      }));
+      const ring = mesh(new T.TorusGeometry(0.92, 0.045, 20, 96), mat(0xff4d8d, { metalness: 0.4 }), null, [Math.PI / 2.4, 0.3, 0]);
+      const moons = [0x22d3ee, 0xffd23f, 0x34d399].map((c, i) => ({
+        m: mesh(new T.SphereGeometry(0.1 + i * 0.025, 32, 24), mat(c)), phase: (i / 3) * Math.PI * 2, r: 1.0 + i * 0.08
+      }));
+      const g = group(planet, ring, ...moons.map((m) => m.m));
+      g.userData.spin = true;
+      g.userData.tick = (t) => moons.forEach((m, i) => {
+        const a = t * (0.9 - i * 0.2) + m.phase;
+        m.m.position.set(Math.cos(a) * m.r, Math.sin(a * 0.7) * 0.35, Math.sin(a) * m.r);
+      });
+      models.planet = g;
+    }
+
+    // Graduation cap: navy board, crown, gold button and swinging tassel
+    {
+      const navy = mat(0x1e3a8a, { roughness: 0.5, clearcoat: 0.3 });
+      const board = mesh(new T.BoxGeometry(1.7, 0.09, 1.7), navy, [0, 0.25, 0], [0, Math.PI / 4, 0]);
+      const crown = mesh(new T.CylinderGeometry(0.58, 0.64, 0.55, 48), navy, [0, -0.07, 0]);
+      const band = mesh(new T.CylinderGeometry(0.645, 0.65, 0.1, 48), mat(0xffc53d, { metalness: 0.6 }), [0, -0.3, 0]);
+      const button = mesh(new T.SphereGeometry(0.09, 24, 16), metal(0xffc53d), [0, 0.32, 0]);
+      const cord = pipe([[0, 0.31, 0], [0.82, 0.31, 0.3]], 0.025, metal(0xffc53d));
+      const tassel = new T.Group();
+      tassel.position.set(0.82, 0.31, 0.3);
+      tassel.add(pipe([[0, 0, 0], [0, -0.5, 0]], 0.025, metal(0xffc53d)));
+      tassel.add(mesh(new T.ConeGeometry(0.1, 0.32, 24), mat(0xff8a00), [0, -0.62, 0]));
+      const g = group(board, crown, band, button, cord, tassel);
+      g.rotation.x = 0.35;
+      g.userData.tick = (t) => { tassel.rotation.z = Math.sin(t * 2.2) * 0.25; tassel.rotation.x = Math.cos(t * 1.7) * 0.15; };
+      models.cap = g;
+    }
+
+    // </> code brackets
+    {
+      const r = 0.11;
+      models.code = group(
+        pipe([[-0.45, 0.6], [-1.0, 0], [-0.45, -0.6]], r, mat(0xff4d8d)),
+        pipe([[0.45, 0.6], [1.0, 0], [0.45, -0.6]], r, mat(0x22d3ee)),
+        pipe([[0.22, 0.78], [-0.22, -0.78]], r, mat(0xffd23f))
+      );
+    }
+
+    // Juice glass: clear glass, orange juice, a striped straw and a lemon slice
+    {
+      const glassBody = mesh(new T.CylinderGeometry(0.52, 0.42, 1.4, 48, 1, true), glass(), [0, 0, 0]);
+      glassBody.material.side = T.DoubleSide;
+      const juice = mesh(new T.CylinderGeometry(0.47, 0.4, 1.0, 48), mat(0xff8a00, { roughness: 0.15, transmission: 0.25, thickness: 0.6 }), [0, -0.18, 0]);
+      const base = mesh(new T.CylinderGeometry(0.43, 0.43, 0.08, 48), glass(), [0, -0.7, 0]);
+      const straw = pipe([[0.08, -0.4, 0.05], [0.22, 0.85, 0.05], [0.5, 1.05, 0.05]], 0.05, mat(0xff3b5c));
+      const lemon = group(
+        mesh(new T.CylinderGeometry(0.3, 0.3, 0.07, 40), mat(0xffe14d, { roughness: 0.4 })),
+        mesh(new T.CylinderGeometry(0.24, 0.24, 0.08, 40), mat(0xfff7b0, { roughness: 0.5 }))
+      );
+      lemon.position.set(-0.5, 0.62, 0.05);
+      lemon.rotation.set(Math.PI / 2, 0, 0.5);
+      const ice = [[-0.12, 0.2, 0.1], [0.15, 0.05, -0.12]].map((p, i) =>
+        mesh(new T.BoxGeometry(0.22, 0.22, 0.22), glass(0xe0f2fe), p, [0.4 + i, 0.6, 0.2]));
+      models.juice = group(juice, base, ...ice, straw, lemon, glassBody);
+    }
+
+    // Chain: two interlocked links, gold and teal
+    {
+      const link = (color) => {
+        const m = mesh(new T.TorusGeometry(0.42, 0.13, 32, 96), metal(color));
+        m.scale.set(1, 1.45, 1);
+        return m;
+      };
+      const a = link(0xffc53d);
+      a.position.set(-0.32, 0.32, 0);
+      a.rotation.set(0, 0, -Math.PI / 4);
+      const b = link(0x14b8a6);
+      b.position.set(0.32, -0.32, 0);
+      b.rotation.set(Math.PI / 2, 0, -Math.PI / 4);
+      b.rotation.order = 'ZXY';
+      models.chain = group(a, b);
+    }
+
+    // PDF page with coloured lines, a red PDF tag and an AI sparkle
+    {
+      const page = solid(roundRect(1.25, 1.6, 0.12), 0.06, mat(0xf8fafc, { roughness: 0.6, clearcoat: 0.2 }), 0.02);
+      const lines = [0x8b5cf6, 0x60a5fa, 0x60a5fa, 0x34d399].map((c, i) =>
+        mesh(new T.BoxGeometry(i ? 0.8 : 0.55, 0.07, 0.03), mat(c), [i ? 0 : -0.12, 0.42 - i * 0.24, 0.07]));
+      const tag = solid(roundRect(0.55, 0.26, 0.06), 0.08, mat(0xef4444), 0.02);
+      tag.position.set(-0.32, -0.52, 0.09);
+      const spark = solid(star(4, 0.36, 0.1), 0.1, mat(0xffd23f, { metalness: 0.3 }), 0.03);
+      spark.position.set(0.62, 0.72, 0.25);
+      const g = group(page, ...lines, tag, spark);
+      g.userData.tick = (t) => { spark.rotation.z = t * 0.8; spark.scale.setScalar(1 + Math.sin(t * 3) * 0.1); };
+      models.page = g;
+    }
+
+    // Leaf with a vein, a stem and a dew drop
+    {
+      const s = new T.Shape();
+      s.moveTo(0, -1);
+      s.bezierCurveTo(0.95, -0.6, 0.85, 0.55, 0, 1.05);
+      s.bezierCurveTo(-0.85, 0.55, -0.95, -0.6, 0, -1);
+      const leaf = solid(s, 0.08, mat(0x22c55e, { roughness: 0.35, sheen: 1, sheenColor: 0xbbf7d0 }), 0.06);
+      const vein = pipe([[0, -0.95, 0.1], [0, 0.85, 0.1]], 0.03, mat(0xbbf7d0));
+      const side = [-0.4, 0, 0.4].flatMap((y) => [
+        pipe([[0, y, 0.1], [0.38, y + 0.3, 0.09]], 0.02, mat(0xbbf7d0)),
+        pipe([[0, y, 0.1], [-0.38, y + 0.3, 0.09]], 0.02, mat(0xbbf7d0))
+      ]);
+      const stem = pipe([[0, -0.95, 0], [-0.08, -1.3, 0]], 0.05, mat(0x15803d));
+      const drop = mesh(new T.SphereGeometry(0.11, 32, 24), glass(0xbae6fd), [0.28, 0.25, 0.16]);
+      drop.scale.set(1, 1.15, 0.7);
+      const g = group(leaf, vein, ...side, stem, drop);
+      g.rotation.z = -0.5;
+      models.leaf = g;
+    }
+
+    // Ticked tile
+    {
+      const tile = solid(roundRect(1.6, 1.6, 0.34), 0.22, mat(0x3b82f6, { roughness: 0.25 }), 0.08);
+      const tick = pipe([[-0.45, 0.02, 0.26], [-0.1, -0.35, 0.26], [0.5, 0.4, 0.26]], 0.13, mat(0xffffff, { roughness: 0.2 }));
+      models.check = group(tile, tick);
+    }
+
+    // Two mouse cursors and a blinking text caret
+    {
+      const arrow = () => {
+        const s = new T.Shape();
+        s.moveTo(0, 0);
+        s.lineTo(0, -1.2);
+        s.lineTo(0.3, -0.9);
+        s.lineTo(0.52, -1.38);
+        s.lineTo(0.74, -1.28);
+        s.lineTo(0.52, -0.82);
+        s.lineTo(0.92, -0.8);
+        s.closePath();
+        return s;
+      };
+      const a = solid(arrow(), 0.12, mat(0xa855f7), 0.05);
+      a.position.set(-0.4, 0.3, 0.1);
+      const b = solid(arrow(), 0.12, mat(0xfb923c), 0.05);
+      b.position.set(0.45, -0.35, -0.15);
+      b.scale.setScalar(0.85);
+      const caret = mesh(new T.BoxGeometry(0.08, 0.6, 0.08), mat(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 0.6 }), [0.2, 0.55, 0]);
+      const g = group(a, b, caret);
+      g.userData.tick = (t) => {
+        caret.visible = Math.sin(t * 6) > -0.2;
+        a.position.y = 0.3 + Math.sin(t * 1.6) * 0.06;
+        b.position.x = 0.45 + Math.cos(t * 1.3) * 0.06;
+      };
+      models.cursors = g;
+    }
+
+    // Trophy: gold cup with handles on a purple plinth, a gold star on the plinth
+    {
+      const gold = metal(0xffc53d);
+      const profile = [[0, 0.05], [0.12, 0.05], [0.1, 0.3], [0.14, 0.42], [0.42, 0.6], [0.56, 0.9], [0.6, 1.25], [0.55, 1.25]]
+        .map(([x, y]) => new T.Vector2(x, y));
+      const cup = mesh(new T.LatheGeometry(profile, 64), gold);
+      cup.material.side = T.DoubleSide;
+      const handleL = mesh(new T.TorusGeometry(0.22, 0.05, 16, 48, Math.PI), gold, [-0.56, 0.95, 0], [0, 0, Math.PI / 2]);
+      const handleR = mesh(new T.TorusGeometry(0.22, 0.05, 16, 48, Math.PI), gold, [0.56, 0.95, 0], [0, 0, -Math.PI / 2]);
+      const foot = mesh(new T.CylinderGeometry(0.3, 0.36, 0.1, 48), gold, [0, 0.03, 0]);
+      const plinth = solid(roundRect(0.95, 0.32, 0.06), 0.55, mat(0x7c3aed), 0.04);
+      plinth.rotation.x = Math.PI / 2;
+      plinth.position.y = -0.3;
+      const badge = solid(star(5, 0.13, 0.06), 0.05, mat(0xffd23f, { metalness: 0.5 }), 0.02);
+      badge.position.set(0, -0.3, 0.23);
+      const g = group(cup, handleL, handleR, foot, plinth, badge);
+      g.userData.tick = (t) => { badge.rotation.y = Math.sin(t * 2) * 0.4; };
+      models.trophy = g;
+    }
+
+    // Envelope with a letter peeking out and a heart seal
+    {
+      const body = solid(roundRect(1.8, 1.15, 0.1), 0.14, mat(0xfde68a, { roughness: 0.45 }), 0.03);
+      const letter = mesh(new T.BoxGeometry(1.45, 0.95, 0.03), mat(0xffffff, { roughness: 0.7 }), [0, 0.32, -0.04]);
+      const ink = [0, 1].map((i) => mesh(new T.BoxGeometry(i ? 0.6 : 0.95, 0.06, 0.02), mat(0x60a5fa), [-0.1 - i * 0.17, 0.62 - i * 0.16, -0.02]));
+      const flapShape = new T.Shape();
+      flapShape.moveTo(-0.9, 0.57);
+      flapShape.lineTo(0.9, 0.57);
+      flapShape.lineTo(0, -0.12);
+      flapShape.closePath();
+      const flap = new T.Mesh(new T.ExtrudeGeometry(flapShape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 }), mat(0xfb7185));
+      flap.position.z = 0.1;
+      const seal = solid(heart(), 0.1, mat(0xe11d48, { roughness: 0.25 }), 0.05);
+      seal.scale.setScalar(0.55);
+      seal.position.set(0, -0.08, 0.22);
+      const g = group(letter, ...ink, body, flap, seal);
+      g.userData.tick = (t) => { seal.scale.setScalar(0.55 * (1 + Math.max(0, Math.sin(t * 4)) * 0.12)); };
+      models.mail = g;
+    }
+
+    // Same size for every model: about 2.1 units across its biggest side, centred
+    const box = new T.Box3();
+    const size = new T.Vector3();
+    const centre = new T.Vector3();
+    Object.values(models).forEach((g) => {
+      box.setFromObject(g);
+      box.getSize(size);
+      box.getCenter(centre);
+      const k = 2.1 / Math.max(size.x, size.y, size.z, 0.001);
+      const holder = new T.Group();
+      g.position.sub(centre);
+      holder.add(g);
+      holder.scale.setScalar(k);
+      holder.userData = g.userData;
+      holder.userData.inner = g;
+      holder.userData.k = k;
+      holder.visible = false;
+      Object.keys(models).forEach((name) => { if (models[name] === g) models[name] = holder; });
+    });
+    return models;
+  }
+
+  /* ─── Lights and a soft studio reflection ────────────────────────────── */
+  function buildStage(T, renderer, scene) {
+    scene.add(new T.HemisphereLight(0xffffff, 0x3b2a55, 1.1));
+    const key = new T.DirectionalLight(0xffffff, 2.4);
+    key.position.set(3, 4, 5);
+    const rim = new T.DirectionalLight(0x7dd3fc, 1.6);
+    rim.position.set(-4, 2, -3);
+    const warm = new T.PointLight(0xff6fb5, 6, 12);
+    warm.position.set(-3, -2, 3);
+    scene.add(key, rim, warm);
+
+    // Studio: a grey room with a few bright and coloured panels, blurred into an environment map
+    const room = new T.Scene();
+    room.add(new T.Mesh(new T.BoxGeometry(12, 12, 12), new T.MeshBasicMaterial({ color: 0x2a2a35, side: T.BackSide })));
+    const panel = (color, pos, w, h) => {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
+      m.position.set(pos[0], pos[1], pos[2]);
+      m.lookAt(0, 0, 0);
+      room.add(m);
+    };
+    panel(0xffffff, [0, 5.5, 2], 6, 3);
+    panel(0xffffff, [5.5, 1, 3], 3, 4);
+    panel(0x38bdf8, [-5.5, 0, 1], 3, 5);
+    panel(0xf472b6, [0, -2, -5.5], 6, 2);
+    panel(0xfde047, [3, -5.5, 0], 3, 3);
+    const pmrem = new T.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(room, 0.04).texture;
+    pmrem.dispose();
+  }
+
   function init() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (typeof Path2D !== 'function') return;
-
     const about = document.getElementById('about');
     const skills = document.getElementById('skills');
     const projects = document.getElementById('projects');
@@ -145,6 +447,14 @@ if (typeof module !== 'undefined' && module.exports) {
     const contact = document.getElementById('contact');
     if (!about || !projects || !contact) return;
 
+    // WebGL first: without it there is nothing to show
+    const probe = document.createElement('canvas');
+    if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) return;
+
+    import(CMP_THREE).then((T) => start(T, { about, skills, projects, achievements, contact })).catch(() => {});
+  }
+
+  function start(T, { about, skills, projects, achievements, contact }) {
     const wrap = document.createElement('div');
     wrap.className = 'cmp';
     wrap.setAttribute('aria-hidden', 'true');
@@ -155,77 +465,37 @@ if (typeof module !== 'undefined' && module.exports) {
     caption.innerHTML = '<span class="cmp-num"></span><span class="cmp-text"></span>';
     wrap.append(canvas, caption);
     document.body.appendChild(wrap);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) { wrap.remove(); return; }
     const capNum = caption.querySelector('.cmp-num');
     const capText = caption.querySelector('.cmp-text');
 
-    /* ── Shapes ── */
-    const rand = cmpRandom(1409);
-    const shapes = {};
-
-    // Dust: a loose cloud the sphere gathers out of
-    shapes.dust = [];
-    for (let i = 0; i < COUNT; i++) {
-      const a = rand() * Math.PI * 2;
-      const r = 1.1 + rand() * 1.6;
-      shapes.dust.push([Math.cos(a) * r, (rand() - 0.5) * 2.6, Math.sin(a) * r * 0.6]);
+    let renderer;
+    try {
+      renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    } catch (err) {
+      wrap.remove();
+      return;
     }
-    shapes.sphere = cmpSphere(COUNT, 0.82);
-
-    // Icons: stroke the outline on a small canvas, keep the inked pixels, pick COUNT of them
-    const RES = 192;
-    const ink = document.createElement('canvas');
-    ink.width = ink.height = RES;
-    const ig = ink.getContext('2d', { willReadFrequently: true });
-    Object.keys(ICONS).forEach((name) => {
-      ig.setTransform(1, 0, 0, 1, 0, 0);
-      ig.clearRect(0, 0, RES, RES);
-      ig.lineCap = 'round';
-      ig.lineJoin = 'round';
-      ig.strokeStyle = '#000';
-      ICONS[name].forEach((part) => {
-        const k = RES / 24;
-        const s = part.s || 1;
-        ig.setTransform(k * s, 0, 0, k * s, (part.x || 0) * k + (RES * (1 - s)) / 2, (part.y || 0) * k + (RES * (1 - s)) / 2);
-        ig.lineWidth = 1.9 / s;
-        ig.stroke(new Path2D(part.d));
-      });
-      const data = ig.getImageData(0, 0, RES, RES).data;
-      const inked = [];
-      for (let y = 0; y < RES; y += 2) {
-        for (let x = 0; x < RES; x += 2) {
-          if (data[(y * RES + x) * 4 + 3] > 110) inked.push([x, y]);
-        }
-      }
-      // Shuffle so neighbouring particles come from all over the outline, then spread evenly
-      for (let i = inked.length - 1; i > 0; i--) {
-        const j = Math.floor(rand() * (i + 1));
-        [inked[i], inked[j]] = [inked[j], inked[i]];
-      }
-      shapes[name] = cmpPick(inked, COUNT).map(([x, y]) => [
-        (x / RES - 0.5) * 2 * 0.95 + (rand() - 0.5) * 0.012,
-        (y / RES - 0.5) * 2 * 0.95 + (rand() - 0.5) * 0.012,
-        (rand() - 0.5) * 0.16
-      ]);
-    });
-
-    // Every particle starts its morph a little later than the one before, so shapes pour rather than snap
-    const delay = new Float32Array(COUNT);
-    const size = new Float32Array(COUNT);
-    for (let i = 0; i < COUNT; i++) { delay[i] = rand() * 0.4; size[i] = 0.7 + rand() * 0.6; }
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    const scene = new T.Scene();
+    const camera = new T.PerspectiveCamera(30, 1, 0.1, 50);
+    camera.position.set(0, 0, 7.4);
+    buildStage(T, renderer, scene);
+    const models = buildModels(T);
+    Object.values(models).forEach((m) => scene.add(m));
 
     /* ── Keys: one per stop on the page ──
-       shape, where it rests (fraction of the viewport, centre of the object), caption, and the
+       model, where it rests (fraction of the viewport, centre of the object), caption, and the
        element whose arrival forms it. */
     const projectCards = Array.from(projects.querySelectorAll('.project-card'));
     const keys = [];
-    const add = (el, shape, at, num, text, kind) => keys.push({ el, shape, at, num, text, kind: kind || 'section' });
+    const add = (el, model, at, num, text, kind) => keys.push({ el, model, at, num, text, kind: kind || 'section' });
 
     add(about, 'dust', '.edu-slot', '', '', 'start');
     // It stays out of the painting. Below it, the object gathers beside the Education heading at half
     // size (laptop), so it never covers the painting, the text or the cards
-    add(about, 'sphere', '.edu-slot', '', '', 'about-in');
+    add(about, 'planet', '.edu-slot', '', '', 'about-in');
     add(about, 'cap', '.edu-slot', '', '');
     keys[0].scale = keys[1].scale = keys[2].scale = 0.5;
     if (skills) add(skills, 'code', [0.86, 0.26], 'Stack', 'Java, Python, JavaScript');
@@ -233,7 +503,7 @@ if (typeof module !== 'undefined' && module.exports) {
       const id = (Array.from(card.classList).find((c) => c.startsWith('project-card--') && c !== 'project-card--live') || '')
         .replace('project-card--', '');
       const name = card.querySelector('h3') ? card.querySelector('h3').textContent.split(/\s+–\s+/)[0].trim() : '';
-      add(card, ICONS[PROJECT_ICONS[id]] ? PROJECT_ICONS[id] : 'code', [0.14, 0.5], String(i + 1).padStart(2, '0'), name, 'project');
+      add(card, models[PROJECT_MODELS[id]] ? PROJECT_MODELS[id] : 'code', [0.14, 0.5], String(i + 1).padStart(2, '0'), name, 'project');
     });
     if (achievements) add(achievements, 'trophy', [0.86, 0.3], 'Wins', 'Leading teams and events');
     add(contact, 'mail', [0.82, 0.34], 'Hi', 'Your move. Say hello');
@@ -251,17 +521,16 @@ if (typeof module !== 'undefined' && module.exports) {
       vw = window.innerWidth;
       vh = window.innerHeight;
       phone = vw < 768;
-      boxSize = Math.round(phone ? Math.min(96, vw * 0.24) : cmpClamp(vw * 0.17, 150, 240));
+      boxSize = Math.round(phone ? Math.min(104, vw * 0.26) : cmpClamp(vw * 0.17, 160, 250));
       const dpr = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
-      const px = Math.round(boxSize * dpr);
       // Only touch the canvas when its size really changes: on a phone the address bar showing and
       // hiding fires resize events, and resetting the canvas each time is what made scrolling hitch
-      if (canvas.width !== px) {
-        canvas.width = canvas.height = px;
-        canvas.style.width = canvas.style.height = `${boxSize}px`;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (canvas.width !== Math.round(boxSize * dpr)) {
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(boxSize, boxSize);
         wrap.style.width = `${boxSize}px`;
         wrap.style.setProperty('--cmp-box', `${boxSize}px`);
+        drawnKey = '';
       }
       if (phone) scaleNow = 1;
 
@@ -286,28 +555,22 @@ if (typeof module !== 'undefined' && module.exports) {
       for (let i = 1; i < stops.length; i++) if (stops[i] <= stops[i - 1]) stops[i] = stops[i - 1] + 1;
     }
 
-    /* ── Drawing ── */
-    let accent = '201, 164, 106';
-    const readTheme = () => {
-      const v = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim();
-      if (v) accent = v;
-    };
-    readTheme();
-    new MutationObserver(readTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
     let posX = vw * 0.82;     // where the object is drawn (follows its resting spot with a lag)
     let posY = vh * 0.6;
     let shown = 0;            // overall visibility, eased
     let scaleNow = 0.5;       // drawn size relative to the box, eased
-    let spin = 0;
     let lastT = 0;
     let lastIdx = -1;
-    let pointer = null;       // pointer position inside the canvas, in shape units, or null
+    let drawnKey = '';
+    let lastDraw = 0;
+    let lookX = 0;            // eased turn toward the pointer
+    let lookY = 0;
+    let pointer = null;       // pointer position in the viewport, or null
 
     function stageNow() {
       const y = window.scrollY;
       let st = cmpStage(y, stops);
-      // While the projects drum is on screen, follow the drum itself, so the shape always matches
+      // While the projects drum is on screen, follow the drum itself, so the model always matches
       // the card in front (and keeps up with swipes on a phone).
       const firstProject = keys.findIndex((k) => k.kind === 'project');
       const pd = typeof window.__pdPos === 'number' ? window.__pdPos : null;
@@ -338,13 +601,6 @@ if (typeof module !== 'undefined' && module.exports) {
       return [key.at[0] * vw, key.at[1] * vh];
     }
 
-    // Batches of particle positions, one per brightness level: x, y, half size
-    const batch = [];
-    const batchLen = new Int32Array(LEVELS);
-    for (let l = 0; l < LEVELS; l++) batch.push(new Float32Array(COUNT * 3));
-    let lastDraw = 0;
-    let drawnKey = '';
-
     function frame(now) {
       raf = 0;
       const t = now || performance.now();
@@ -356,8 +612,7 @@ if (typeof module !== 'undefined' && module.exports) {
       const b = keys[Math.min(index + 1, keys.length - 1)];
 
       // Visible from the moment the dust starts gathering until the page ends; hidden over the story
-      const y = window.scrollY;
-      const want = y < stops[0] ? 0 : 1;
+      const want = window.scrollY < stops[0] ? 0 : 1;
       shown += (want - shown) * (1 - Math.exp(-5 * dt));
       if (Math.abs(want - shown) < 0.004) shown = want;
 
@@ -365,8 +620,8 @@ if (typeof module !== 'undefined' && module.exports) {
       let tx;
       let ty;
       if (phone) {
-        tx = vw - boxSize / 2 - 12;
-        ty = vh - boxSize / 2 - 24;
+        tx = vw - boxSize / 2 - 10;
+        ty = vh - boxSize / 2 - 20;
       } else {
         const sa = spotOf(a);
         const sb = spotOf(b);
@@ -401,13 +656,12 @@ if (typeof module !== 'undefined' && module.exports) {
       // Hidden: nothing to draw; sleep until the next scroll
       if (shown === 0 && want === 0) return;
 
-      // Phone: a still badge. Draw only when the shape changes, at most 30 times a second, then sleep
-      const n = phone ? COUNT_PHONE : COUNT;
+      // Phone: a still badge. Draw only when the model changes, at most 30 times a second, then sleep
       if (phone) {
-        const keyNow = `${index}:${morph.toFixed(3)}:${accent}`;
+        const keyNow = `${index}:${morph.toFixed(3)}`;
         const fading = shown !== want;
         if (keyNow === drawnKey) {
-          if (fading) raf = requestAnimationFrame(frame);
+          if (fading || !settled) raf = requestAnimationFrame(frame);
           return;
         }
         if (t - lastDraw < 32) { raf = requestAnimationFrame(frame); return; }
@@ -415,92 +669,47 @@ if (typeof module !== 'undefined' && module.exports) {
         drawnKey = keyNow;
       }
 
-      // Particles
-      if (!phone) spin += dt * (a.shape === 'sphere' || b.shape === 'sphere' ? 0.6 : 0.25);
-      const A = shapes[a.shape];
-      const B = shapes[b.shape];
-      const half = boxSize / 2;
-      const scale = half * 0.82;
-      const sphereness = (a.shape === 'sphere' ? 1 - morph : 0) + (b.shape === 'sphere' ? morph : 0);
-      // Icons sway gently; the sphere turns all the way round
-      const angle = sphereness * spin + (1 - sphereness) * Math.sin(spin * 1.3) * 0.38;
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-      const tilt = -0.32 * sphereness;
-      const ct = Math.cos(tilt);
-      const st = Math.sin(tilt);
-      const dot = phone ? 1.05 : 1.35;
+      // Which model is on screen, how big, and how far through its spin out or in
+      const swap = a.model === b.model ? { which: 0, scale: 1, spin: 0 } : cmpSwap(morph);
+      const key = swap.which ? b : a;
+      const secs = phone ? 0 : t / 1000;
+      Object.keys(models).forEach((name) => { models[name].visible = false; });
+      const m = models[key.model];
+      m.visible = swap.scale > 0.001;
+      m.scale.setScalar(m.userData.k * swap.scale);
 
-      batchLen.fill(0);
-      for (let i = 0; i < n; i++) {
-        const m = cmpSmooth(cmpClamp((morph - delay[i]) / 0.6, 0, 1));
-        const pa = A[i];
-        const pb = B[i];
-        let x = pa[0] + (pb[0] - pa[0]) * m;
-        let yy = pa[1] + (pb[1] - pa[1]) * m;
-        let z = pa[2] + (pb[2] - pa[2]) * m;
-        // Mid-morph swirl: particles bow outward on their way across
-        const bow = Math.sin(Math.PI * m) * 0.22;
-        x += Math.cos(i * 2.399) * bow;
-        yy += Math.sin(i * 2.399) * bow;
-        // Turn round the vertical axis, then tip forward a little
-        const rx = x * cos + z * sin;
-        const rz = -x * sin + z * cos;
-        const ry = yy * ct - rz * st;
-        const rz2 = yy * st + rz * ct;
-        const k = 3 / (3 - rz2);
-        let sx = half + rx * k * scale;
-        let sy = half + ry * k * scale;
-        if (pointer) {
-          const dx = sx - pointer[0];
-          const dy = sy - pointer[1];
-          const d2 = dx * dx + dy * dy;
-          const reach = boxSize * 0.18;
-          if (d2 < reach * reach) {
-            const push = (1 - Math.sqrt(d2) / reach) * 10;
-            const d = Math.sqrt(d2) || 1;
-            sx += (dx / d) * push;
-            sy += (dy / d) * push;
-          }
-        }
-        const depth = cmpClamp((rz2 + 1) / 2, 0, 1);
-        const level = Math.min(LEVELS - 1, Math.floor(depth * LEVELS));
-        const j = batchLen[level] * 3;
-        batch[level][j] = sx;
-        batch[level][j + 1] = sy;
-        batch[level][j + 2] = dot * size[i] * (0.65 + depth * 0.55);
-        batchLen[level]++;
+      // Turn a little toward the mouse pointer when it is around
+      let wantX = 0;
+      let wantY = 0;
+      if (pointer && !phone) {
+        wantY = cmpClamp((pointer[0] - posX) / (vw * 0.5), -1, 1) * 0.6;
+        wantX = cmpClamp((pointer[1] - posY) / (vh * 0.5), -1, 1) * 0.4;
       }
+      const ease = 1 - Math.exp(-4 * dt);
+      lookX += (wantX - lookX) * ease;
+      lookY += (wantY - lookY) * ease;
 
-      // One fill colour per batch instead of one per particle
-      ctx.clearRect(0, 0, boxSize, boxSize);
-      for (let l = 0; l < LEVELS; l++) {
-        ctx.fillStyle = `rgba(${accent}, ${(0.3 + (l / (LEVELS - 1)) * 0.7).toFixed(2)})`;
-        const arr = batch[l];
-        for (let j = 0, end = batchLen[l] * 3; j < end; j += 3) {
-          const r = arr[j + 2];
-          ctx.fillRect(arr[j] - r, arr[j + 1] - r, r * 2, r * 2);
-        }
-      }
+      const inner = m.userData.inner;
+      const idle = m.userData.spin ? secs * 0.6 : Math.sin(secs * 0.8) * 0.45;
+      inner.rotation.y = idle + lookY + swap.spin;
+      m.rotation.x = lookX + Math.sin(secs * 0.9) * 0.06;
+      if (m.userData.tick) m.userData.tick(phone ? 1.2 : secs);
 
-      // Laptop keeps the gentle sway going; a phone sleeps once the shape and spot have settled
+      renderer.render(scene, camera);
+
+      // Laptop keeps the gentle sway going; a phone sleeps once the model and spot have settled
       if (!document.hidden && (!phone || !settled || shown !== want)) raf = requestAnimationFrame(frame);
     }
 
     let raf = 0;
     const kick = () => { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } };
     window.addEventListener('scroll', kick, { passive: true });
-    // Day and night mode change the colour
-    document.addEventListener('themechange', () => { readTheme(); drawnKey = ''; kick(); });
 
-    // The pointer nudges the particles aside when it passes over the object (laptop only)
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
-      const r = canvas.getBoundingClientRect();
-      const x = e.clientX - r.left;
-      const y = e.clientY - r.top;
-      pointer = x > -20 && y > -20 && x < r.width + 20 && y < r.height + 20 ? [x, y] : null;
+      pointer = [e.clientX, e.clientY];
     }, { passive: true });
+    document.addEventListener('pointerleave', () => { pointer = null; });
 
     // Layout changes: resize, fonts, lazy images, and the drum growing its pinned track
     let relayout = 0;
@@ -512,6 +721,8 @@ if (typeof module !== 'undefined' && module.exports) {
     window.addEventListener('load', scheduleLayout);
     if (typeof ResizeObserver === 'function') new ResizeObserver(scheduleLayout).observe(document.body);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    // The GPU can drop the canvas (driver reset, too many tabs): just go away quietly
+    canvas.addEventListener('webglcontextlost', () => { cancelAnimationFrame(raf); wrap.remove(); });
 
     layout();
     [posX, posY] = spotOf(keys[0]);
