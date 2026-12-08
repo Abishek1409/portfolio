@@ -2,7 +2,7 @@
 // to match what they are reading.
 //
 //   About         a glossy planet with orbiting moons, then a graduation cap
-//   Skills        chunky </> code brackets
+//   Skills        a laptop with colourful code on its screen
 //   Projects      one model per project, in step with the rolling drum
 //                 (a juice glass for BFS, chain links for TOSS, a PDF page for Angel AI, a leaf for
 //                 FarmBuddy, a ticked tile for TaskFlow, two cursors for CollabCode)
@@ -82,7 +82,7 @@ if (typeof module !== 'undefined' && module.exports) {
 (function () {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  // One model per project card, in page order. Unknown cards fall back to code brackets.
+  // One model per project card, in page order. Unknown cards fall back to the laptop.
   const PROJECT_MODELS = {
     bfs: 'juice', toss: 'chain', angel: 'page', farmbuddy: 'leaf', taskflow: 'check', collabcode: 'cursors'
   };
@@ -231,14 +231,39 @@ if (typeof module !== 'undefined' && module.exports) {
       models.cap = g;
     }
 
-    // </> code brackets
+    // Laptop: silver body, dark screen full of colourful code, a blinking cursor
     {
-      const r = 0.11;
-      models.code = group(
-        pipe([[-0.45, 0.6], [-1.0, 0], [-0.45, -0.6]], r, mat(0xff4d8d)),
-        pipe([[0.45, 0.6], [1.0, 0], [0.45, -0.6]], r, mat(0x22d3ee)),
-        pipe([[0.22, 0.78], [-0.22, -0.78]], r, mat(0xffd23f))
-      );
+      const silver = mat(0xd4d9e2, { metalness: 0.75, roughness: 0.28, clearcoat: 0.5 });
+      const base = solid(roundRect(2.0, 1.3, 0.12), 0.07, silver, 0.025);
+      base.rotation.x = -Math.PI / 2;
+      const keys = mesh(new T.BoxGeometry(1.66, 0.02, 0.56), mat(0x1e293b, { roughness: 0.6, clearcoat: 0.2 }), [0, 0.055, -0.14]);
+      const pad = mesh(new T.BoxGeometry(0.55, 0.012, 0.32), mat(0xb8bfcc, { metalness: 0.6, roughness: 0.35 }), [0, 0.05, 0.38]);
+
+      const lid = new T.Group();
+      lid.position.set(0, 0.04, -0.63);
+      lid.rotation.x = -0.22;                       // tipped back from upright
+      const shell = solid(roundRect(2.0, 1.3, 0.1), 0.05, silver, 0.02);
+      shell.position.set(0, 0.67, 0);
+      const screen = mesh(new T.BoxGeometry(1.84, 1.12, 0.012), mat(0x0b1020, {
+        roughness: 0.15, clearcoat: 1, emissive: 0x1e1b4b, emissiveIntensity: 0.35
+      }), [0, 0.68, 0.052]);
+      lid.add(shell, screen);
+      // Lines of code: [indent, length, colour], glowing a little so they read in the dark
+      const code = [
+        [0, 0.55, 0xff4d8d], [0.12, 0.8, 0x22d3ee], [0.24, 0.62, 0xffd23f], [0.24, 0.9, 0x34d399],
+        [0.12, 0.4, 0xa78bfa], [0.12, 0.72, 0x22d3ee], [0.24, 0.5, 0xfb923c], [0, 0.3, 0xff4d8d]
+      ];
+      code.forEach(([x, w, c], i) => {
+        const line = mesh(new T.BoxGeometry(w, 0.055, 0.01), mat(c, { emissive: c, emissiveIntensity: 0.55, roughness: 0.3 }),
+          [-0.78 + x + w / 2, 1.1 - i * 0.115, 0.062]);
+        lid.add(line);
+      });
+      const cursor = mesh(new T.BoxGeometry(0.035, 0.09, 0.01), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.9 }), [-0.78 + 0.32 + 0.05, 1.1 - 7 * 0.115, 0.062]);
+      lid.add(cursor);
+      const g = group(base, keys, pad, lid);
+      g.rotation.x = 0.32;                          // seen a little from above
+      g.userData.tick = (t) => { cursor.visible = Math.sin(t * 6) > -0.2; };
+      models.code = g;
     }
 
     // Juice glass: clear glass, orange juice, a striped straw and a lemon slice
@@ -704,6 +729,7 @@ if (typeof module !== 'undefined' && module.exports) {
     let raf = 0;
     const kick = () => { if (!raf) { lastT = 0; raf = requestAnimationFrame(frame); } };
     window.addEventListener('scroll', kick, { passive: true });
+    document.addEventListener('pdmove', kick);   // the projects drum turned (a sideways swipe on a phone)
 
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;

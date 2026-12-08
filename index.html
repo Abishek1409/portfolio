@@ -115,13 +115,14 @@
       </div>
     </section>
 
-    <!-- Scroll story (js/story.js): five chapter cards that stack as you scroll. Without JS or with
+    <!-- Scroll story (js/story.js): pins while five painted chapters play out. Without JS or with
          reduced motion it is a plain list of chapters. -->
     <section id="story" class="story" aria-labelledby="story-title">
       <h2 id="story-title" class="visually-hidden">How I build, in five chapters</h2>
-      <ol class="story-scenes">
-        <li class="story-scene" data-chapter="01" data-label="Spark" style="--i: 0">
-          <div class="story-card" data-chapter="01">
+      <div class="story-stage">
+        <p class="story-num" aria-hidden="true"><span>01</span></p>
+        <ol class="story-scenes">
+          <li class="story-scene" data-chapter="01" data-label="Spark">
             <figure class="story-pic"><img src="assets/story-spark.jpg" alt="Michelangelo's Creation of Adam: two fingers about to touch" width="632" height="362" loading="lazy" decoding="async" style="--pos: 50% 50%"></figure>
             <div class="story-copy">
               <p class="story-kicker">Chapter 01 · The spark</p>
@@ -129,10 +130,8 @@
               <p class="story-line"><span>with a <em>spark.</em></span></p>
               <p class="story-text">One idea, one empty file, and the itch to see it run before I sleep.</p>
             </div>
-          </div>
-        </li>
-        <li class="story-scene" data-chapter="02" data-label="Doubt" style="--i: 1">
-          <div class="story-card" data-chapter="02">
+          </li>
+          <li class="story-scene" data-chapter="02" data-label="Doubt">
             <figure class="story-pic"><img src="assets/Temptation.jpeg" alt="Böcklin's self-portrait with Death playing the fiddle over his shoulder" width="539" height="1080" loading="lazy" decoding="async" style="--pos: 50% 72%"></figure>
             <div class="story-copy">
               <p class="story-kicker">Chapter 02 · The doubt</p>
@@ -140,10 +139,8 @@
               <p class="story-line"><span>starts <em>playing.</em></span></p>
               <p class="story-text">Bugs at 2 a.m. A deadline on my shoulder. I let it play and keep the brush moving.</p>
             </div>
-          </div>
-        </li>
-        <li class="story-scene" data-chapter="03" data-label="Strategy" style="--i: 2">
-          <div class="story-card" data-chapter="03">
+          </li>
+          <li class="story-scene" data-chapter="03" data-label="Strategy">
             <figure class="story-pic"><img src="assets/download.jpeg" alt="Painting of princes gathered around a game of dice" width="735" height="625" loading="lazy" decoding="async" style="--pos: 55% 40%"></figure>
             <div class="story-copy">
               <p class="story-kicker">Chapter 03 · The game</p>
@@ -151,10 +148,8 @@
               <p class="story-line"><span>a game of <em>moves.</em></span></p>
               <p class="story-text">Data, edge cases, the user's next three turns. I plan the board before I roll the dice.</p>
             </div>
-          </div>
-        </li>
-        <li class="story-scene" data-chapter="04" data-label="Sketch" style="--i: 3">
-          <div class="story-card" data-chapter="04">
+          </li>
+          <li class="story-scene" data-chapter="04" data-label="Sketch">
             <figure class="story-pic"><img src="assets/Nepolean.jpeg" alt="Napoleon on St Helena, drawing plans in the sand with a stick" width="735" height="490" loading="lazy" decoding="async" style="--pos: 45% 60%"></figure>
             <div class="story-copy">
               <p class="story-kicker">Chapter 04 · The sketch</p>
@@ -162,10 +157,8 @@
               <p class="story-line"><span>it in the <em>sand</em> first.</span></p>
               <p class="story-text">Sketch, test, erase, redraw. Shipping is just the last line of the drawing.</p>
             </div>
-          </div>
-        </li>
-        <li class="story-scene story-scene--me" data-chapter="05" data-label="Code" style="--i: 4">
-          <div class="story-card" data-chapter="05">
+          </li>
+          <li class="story-scene story-scene--me" data-chapter="05" data-label="Code">
             <figure class="story-pic story-pic--me">
               <img class="story-me-code" src="assets/story-me-binary.webp" alt="" width="640" height="640" loading="lazy" decoding="async">
               <img class="story-me-real" src="assets/story-me.webp" alt="Abishek T in a navy blazer" width="800" height="800" loading="lazy" decoding="async">
@@ -178,9 +171,10 @@
               <p class="story-text">A POS in a working café. AI that reads your PDFs and checks your plants. An editor a whole team can type in at once.</p>
               <a class="btn btn-primary story-cta" href="#projects">See what I shipped</a>
             </div>
-          </div>
-        </li>
-      </ol>
+          </li>
+        </ol>
+        <ol class="story-dots" aria-hidden="true"></ol>
+      </div>
     </section>
 
     <section id="about" class="about" aria-labelledby="about-title">

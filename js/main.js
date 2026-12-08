@@ -577,7 +577,12 @@ function initProjectsDrum() {
       }
       if (!moving) speed = 0; // sharp as soon as it has stopped
       drum.render(pos + reveal, speed);
-      window.__pdPos = pos; // js/companion.js follows the card in front
+      // js/companion.js follows the card in front. On a phone the cards swipe sideways without the
+      // page scrolling, so tell it when the drum has moved.
+      if (window.__pdPos !== pos) {
+        window.__pdPos = pos;
+        document.dispatchEvent(new Event('pdmove'));
+      }
       if (detailIndex >= 0 && frontIndex() !== detailIndex) closeDetail(false);
       if (moving || revealing) schedule();
       else last = 0;
