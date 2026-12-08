@@ -2,41 +2,28 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { storySpan, storyQ, sceneState, storyIndex, STORY_ENTER } = require('../js/story.js');
+const { storyArrive, storyCover, storyIn } = require('../js/story.js');
 
-test('storyQ runs from the first entry to the end of the tail and clamps', () => {
-  assert.equal(storyQ(0, 5), -STORY_ENTER);
-  assert.ok(Math.abs(storyQ(1, 5) - (storySpan(5) - STORY_ENTER)) < 1e-9);
-  assert.equal(storyQ(-3, 5), storyQ(0, 5));
-  assert.equal(storyQ(9, 5), storyQ(1, 5));
+const VH = 800;
+
+test('a card arrives from the bottom of the screen to its sticking point', () => {
+  assert.equal(storyArrive(VH, 80, VH), 0);
+  assert.equal(storyArrive(VH + 300, 80, VH), 0);
+  assert.equal(storyArrive(80, 80, VH), 1);
+  assert.equal(storyArrive(80, 80, VH), storyArrive(-500, 80, VH));
+  assert.ok(Math.abs(storyArrive(440, 80, VH) - 0.5) < 1e-9);
 });
 
-test('a chapter is hidden before its entry, fully in at its own time, and gone after its exit', () => {
-  assert.equal(sceneState(0.5, 2, 5).enter, 0);
-  const atOwn = sceneState(2, 2, 5);
-  assert.equal(atOwn.enter, 1);
-  assert.equal(atOwn.exit, 0);
-  assert.equal(sceneState(3.2, 2, 5).exit, 1);
+test('a card is covered as far as the next card has arrived', () => {
+  assert.equal(storyCover(VH, 92, VH), 0);
+  assert.equal(storyCover(92, 92, VH), 1);
+  assert.ok(storyCover(400, 92, VH) > 0 && storyCover(400, 92, VH) < 1);
 });
 
-test('the next chapter starts entering while the previous one leaves', () => {
-  const q = 2.75;
-  assert.ok(sceneState(q, 2, 5).exit > 0);
-  assert.ok(sceneState(q, 3, 5).enter > 0);
-});
-
-test('the last chapter never leaves and decodes the portrait after it is in', () => {
-  const end = storyQ(1, 5);
-  const last = sceneState(end, 4, 5);
-  assert.equal(last.exit, 0);
-  assert.equal(last.enter, 1);
-  assert.equal(last.decode, 1);
-  assert.equal(sceneState(4, 4, 5).decode, 0);
-  assert.equal(sceneState(3, 3, 5).decode, 0);
-});
-
-test('storyIndex picks the nearest chapter within range', () => {
-  assert.equal(storyIndex(-0.3, 5), 0);
-  assert.equal(storyIndex(1.6, 5), 2);
-  assert.equal(storyIndex(9, 5), 4);
+test('the words show past 60% of the screen and hide only below 85%', () => {
+  assert.equal(storyIn(VH, VH, false), false);
+  assert.equal(storyIn(VH * 0.5, VH, false), true);
+  assert.equal(storyIn(VH * 0.7, VH, true), true);   // between the two lines: keep what it was
+  assert.equal(storyIn(VH * 0.7, VH, false), false);
+  assert.equal(storyIn(VH * 0.9, VH, true), false);
 });
