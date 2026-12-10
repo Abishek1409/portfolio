@@ -497,25 +497,33 @@
 
           <article class="project-card project-card--taskflow" data-image="assets/Temptation.jpeg" style="--i: 4" aria-labelledby="project-2-title">
             <p class="project-num" aria-hidden="true">05</p>
-            <h3 id="project-2-title">TaskFlow – Task Management Application</h3>
+            <h3 id="project-2-title">Margin – Notes App with Source Grounded AI</h3>
             <figure class="project-video">
-              <video src="assets/videos/taskflow.mp4" poster="assets/videos/taskflow.jpg" muted loop playsinline controls preload="none" aria-label="TaskFlow demo video"></video>
+              <video src="assets/videos/margin.mp4" poster="assets/videos/margin.jpg" muted loop playsinline controls preload="none" aria-label="Margin demo video"></video>
             </figure>
-            <p class="project-desc">
-              A modern and responsive task management application built with Angular 20, leveraging
-              standalone components and the latest Angular Signals for state management. The app features
-              sleek design elements such as glassmorphism, dark mode, smooth animations, and accessibility support.
-            </p>
+            <div class="project-desc">
+              <p>A notes app that combines a Notion style block editor with NotebookLM style research: add your own sources, then ask questions and get answers that cite them.</p>
+              <ul class="project-highlights">
+                <li>Built a block editor in Angular 20 with Signals: slash commands, Markdown shortcuts, drag to reorder, nested pages, templates and Ctrl K search.</li>
+                <li>Notebooks answer only from the sources you add, ranked with BM25 on the server, and every answer carries numbered citations that open the exact passage.</li>
+                <li>One click study guides, FAQs, timelines, flashcards and a two voice audio overview, plus sync across devices with conflict safe saving.</li>
+              </ul>
+            </div>
             <ul class="chips project-tech" aria-label="Technologies used">
               <li>Angular 20</li>
-              <li>CSS3</li>
+              <li>TypeScript</li>
+              <li>Signals</li>
+              <li>Vercel Functions</li>
+              <li>Upstash Redis</li>
+              <li>Groq AI</li>
+              <li>Whisper</li>
             </ul>
             <div class="project-links">
               <a class="btn btn-outline project-link" href="https://github.com/Abishek1409/task-flow" target="_blank" rel="noopener noreferrer">
-                Code Base<span class="visually-hidden"> for TaskFlow (opens in a new tab)</span>
+                Code Base<span class="visually-hidden"> for Margin (opens in a new tab)</span>
               </a>
               <a class="btn btn-primary project-link" href="https://task-flow-online.vercel.app/" target="_blank" rel="noopener noreferrer">
-                Website<span class="visually-hidden"> for TaskFlow (opens in a new tab)</span>
+                Website<span class="visually-hidden"> for Margin (opens in a new tab)</span>
               </a>
             </div>
           </article>
